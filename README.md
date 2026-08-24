@@ -72,3 +72,12 @@ O modo de PDF usa Cloud Storage for Firebase. Em 2026, o Firebase exige que proj
 - Tempos e quantidade de respostas usam campos `text` com `inputmode="numeric"`, filtragem por JavaScript e botões de diminuir/aumentar.
 - O código da sala continua oculto por padrão.
 - O botão de visualização usa somente o ícone de olho: o código aparece apenas enquanto o botão está pressionado e volta a ser ocultado ao soltar ou sair do botão.
+
+
+## Ciclo de vida das salas
+
+- A lista de jogadores representa somente conexões ativas.
+- Quando um navegador desconecta, o registro ativo daquele jogador é removido com `onDisconnect().remove()`.
+- Ao usar os botões de saída do Qlashh, o jogador é removido imediatamente.
+- Quando uma sala fica sem participantes, seus dados do Realtime Database, pontuação e chaves de respostas são removidos.
+- Como não existe backend próprio, a Arena também executa uma limpeza oportunista de salas vazias conhecidas sempre que é aberta.
