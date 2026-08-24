@@ -109,6 +109,71 @@ const phaseHeader = $("#phaseHeader");
 const playerList = $("#playerList");
 const scoreList = $("#scoreList");
 
+function inviteCodeFromUrl() {
+  const url = new URL(location.href);
+  return normalizeCode(url.searchParams.get("sala") || url.searchParams.get("room") || "");
+}
+
+function buildInviteUrl(code) {
+  const baseUrl = new URL("./", document.baseURI);
+  baseUrl.searchParams.set("sala", normalizeCode(code));
+  baseUrl.hash = "entrar";
+  return baseUrl.toString();
+}
+
+async function copyPlainText(value) {
+  const text = String(value ?? "").trim();
+  if (!text) throw new Error("Nada para copiar.");
+
+  if (navigator.clipboard?.writeText && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  textarea.style.top = "0";
+  document.body.appendChild(textarea);
+  textarea.focus();
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Falha ao copiar.");
+}
+
+function activateJoinTab() {
+  $$('[data-home-tab]').forEach((button) => {
+    const active = button.dataset.homeTab === "join";
+    button.classList.toggle("active", active);
+  });
+  $("#joinPanel").classList.add("active");
+  $("#createPanel").classList.remove("active");
+}
+
+function applyInviteMode() {
+  const code = inviteCodeFromUrl();
+  document.body.classList.toggle("invite-mode", Boolean(code));
+  if (!code) {
+    $("#joinPanelTitle").textContent = "Participar de uma gincana";
+    $("#joinPanelPill").textContent = "Google opcional";
+    $("#joinCode").readOnly = false;
+    return;
+  }
+
+  activateJoinTab();
+  $("#joinCode").value = code;
+  $("#joinCode").readOnly = true;
+  $("#joinPanelTitle").textContent = `Entrar na sala ${code}`;
+  $("#joinPanelPill").textContent = "Convite recebido";
+  requestAnimationFrame(() => {
+    $("#joinNickname")?.focus();
+    $("#joinPanel")?.scrollIntoView({ block: "center" });
+  });
+}
+
 function toast(message, type = "") {
   const el = document.createElement("div");
   el.className = `toast ${type}`;
@@ -207,6 +272,7 @@ function showHome() {
   state.meta = null;
   state.playerId = null;
   updateUrl(null);
+  applyInviteMode();
 }
 
 function showRoom() {
@@ -451,7 +517,7 @@ function setupQuestionEditor() {
       <div class="option-edit-row">
         <label class="option-radio" title="Marcar como correta"><input type="radio" name="correctOption" value="${index}" ${correct === index ? "checked" : ""}></label>
         <input class="option-text" data-index="${index}" maxlength="180" value="${escapeHtml(value)}" placeholder="Alternativa ${LETTERS[index]}">
-        <button class="remove-option" data-remove-index="${index}" type="button" ${options.length <= 2 ? "disabled" : ""}>×</button>
+        <button class="remove-option" data-remove-index="${index}" type="button" ${options.length <= 2 ? "disabled" : ""}>Remover</button>
       </div>`).join("");
 
     $$('input[name="correctOption"]', optionsList).forEach((radio) => radio.addEventListener("change", () => { correct = Number(radio.value); }));
@@ -521,7 +587,7 @@ function renderCreationFeed() {
   counter.textContent = entries.filter(([, q]) => q.authorUid === state.playerId).length;
   feed.innerHTML = entries.map(([, q]) => `
     <div class="creation-item">
-      <small>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"} • ${escapeHtml(q.authorNickname)}</small>
+      <small>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"} - ${escapeHtml(q.authorNickname)}</small>
       <p>${escapeHtml(q.text)}</p>
     </div>`).join("") || '<div class="empty-note">As questões aparecerão aqui.</div>';
 }
@@ -630,7 +696,7 @@ function renderVotingLive() {
 
   area.innerHTML = `
     <div class="threshold-box">
-      Há <strong>${online}</strong> jogador(es) online. Uma resposta é anulada ao atingir <strong>${threshold} voto(s) contra</strong> — metade dos jogadores online, arredondada para cima.
+      Há <strong>${online}</strong> jogador(es) online. Uma resposta é anulada ao atingir <strong>${threshold} voto(s) contra</strong> - metade dos jogadores online, arredondada para cima.
     </div>
     <div class="vote-grid">
       ${Object.entries(responses).map(([targetUid, response]) => {
@@ -643,7 +709,7 @@ function renderVotingLive() {
           <div class="vote-card ${invalid ? "invalid" : "valid"}">
             <div class="vote-head">
               <span class="vote-author">${escapeHtml(state.players[targetUid]?.nickname || "Jogador")}${self ? " (você)" : ""}</span>
-              <span class="vote-count">${voteCount}/${threshold} contra • ${invalid ? "ANULADA" : "válida"}</span>
+              <span class="vote-count">${voteCount}/${threshold} contra - ${invalid ? "ANULADA" : "válida"}</span>
             </div>
             <div class="vote-text">${escapeHtml(response.value || "")}</div>
             <div class="vote-actions">
@@ -683,7 +749,7 @@ async function renderResult() {
     const correctIndex = Number(key?.correctIndex);
     body = `
       <div class="result-grid">
-        ${(question.options || []).map((option, index) => `<div class="result-option ${index === correctIndex ? "correct" : ""}"><span class="answer-letter">${LETTERS[index]}</span><span>${escapeHtml(option)}${index === correctIndex ? " — correta" : ""}</span></div>`).join("")}
+        ${(question.options || []).map((option, index) => `<div class="result-option ${index === correctIndex ? "correct" : ""}"><span class="answer-letter">${LETTERS[index]}</span><span>${escapeHtml(option)}${index === correctIndex ? " - correta" : ""}</span></div>`).join("")}
       </div>
       <div style="margin-top:18px" class="threshold-box">${Object.values(responses).filter((r) => Number(r.value) === correctIndex).length} de ${Object.keys(responses).length} resposta(s) enviada(s) acertaram.</div>`;
   } else {
@@ -730,10 +796,9 @@ function renderFinished() {
 }
 
 async function tryRestoreRoomFromUrl() {
-  const code = normalizeCode(new URL(location.href).searchParams.get("sala") || "");
+  const code = inviteCodeFromUrl();
   if (!code) return;
-  $("#joinCode").value = code;
-  if (!state.user) return;
+  applyInviteMode();
   const storedPlayerId = isGoogleUser(state.user) ? state.user.uid : getStoredRoomPlayerId(code);
   if (!storedPlayerId) return;
   const playerSnap = await get(ref(db, `rooms/${code}/players/${storedPlayerId}`));
@@ -797,23 +862,30 @@ $("#joinForm").addEventListener("submit", async (event) => {
   }
 });
 
-$("#copyInviteButton").addEventListener("click", async () => {
+$("#copyCodeButton").addEventListener("click", async (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const code = normalizeCode($("#roomCodeLabel").textContent || state.roomCode || "");
+  if (code.length !== 6) return toast("Código da sala indisponível.", "error");
   try {
-    await navigator.clipboard.writeText(state.roomCode);
-    toast("Código da sala copiado!", "success");
+    await copyPlainText(code);
+    toast(`Código ${code} copiado.`, "success");
   } catch {
-    toast(`Código da sala: ${state.roomCode}`);
+    toast(`Código da sala: ${code}`, "error");
   }
 });
 
-$("#copyLinkButton").addEventListener("click", async () => {
-  const url = new URL(location.href);
-  url.searchParams.set("sala", state.roomCode);
+$("#copyRoomLinkButton").addEventListener("click", async (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const code = normalizeCode($("#roomCodeLabel").textContent || state.roomCode || "");
+  if (code.length !== 6) return toast("Código da sala indisponível.", "error");
+  const inviteUrl = buildInviteUrl(code);
   try {
-    await navigator.clipboard.writeText(url.toString());
-    toast("Link da sala copiado!", "success");
+    await copyPlainText(inviteUrl);
+    toast("Link da sala copiado.", "success");
   } catch {
-    toast(url.toString());
+    toast("Não foi possível copiar o link.", "error");
   }
 });
 
@@ -822,7 +894,10 @@ bindHomeTabs();
 onAuthStateChanged(auth, async (user) => {
   state.user = user;
   renderAuth();
-  if (!state.roomCode) await tryRestoreRoomFromUrl();
+  if (!state.roomCode) {
+    applyInviteMode();
+    await tryRestoreRoomFromUrl();
+  }
 });
 
 (async function init() {
@@ -831,8 +906,8 @@ onAuthStateChanged(auth, async (user) => {
     state.serverOffset = snap.val() || 0;
   } catch {}
 
-  const code = normalizeCode(new URL(location.href).searchParams.get("sala") || "");
-  if (code) $("#joinCode").value = code;
+  const code = inviteCodeFromUrl();
+  if (code) applyInviteMode();
   if (!configLooksReady) {
     toast("Projeto criado. Agora preencha js/firebase-config.js com as credenciais do seu Firebase.");
   }

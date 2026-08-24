@@ -391,3 +391,13 @@ input:focus, textarea:focus, select:focus {
   background: linear-gradient(135deg, var(--primary), #0ea5e9);
   box-shadow: 0 14px 34px rgba(124, 58, 237, .28);
 }
+
+/* Invite link opens directly on the room entry form. */
+body.invite-mode .hero-copy { display: none; }
+body.invite-mode .hero-grid { grid-template-columns: minmax(0, 620px); justify-content: center; min-height: calc(100vh - 170px); }
+body.invite-mode .home-panel { width: 100%; }
+body.invite-mode [data-home-tab="create"] { display: none; }
+body.invite-mode .tabs { grid-template-columns: 1fr; }
+body.invite-mode #joinCode[readonly] { opacity: .78; cursor: default; }
+.big-icon { display: none !important; }
+.remove-option { min-width: 72px; font-size: .72rem; }

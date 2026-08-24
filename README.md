@@ -7,9 +7,9 @@ Não existe servidor Node.js do projeto. O Firebase funciona como backend gerenc
 ## O que mudou nesta versão
 
 - Nome do projeto atualizado para **QLashh**.
-- Interface sem emojis.
-- O botão **Copiar código** agora copia somente o código da sala.
-- Foi adicionado um botão separado para **Copiar link**.
+- Interface sem emojis e sem caracteres usados como ícones decorativos.
+- O botão **Copiar código** copia exclusivamente os 6 caracteres do código da sala, com fallback de clipboard.
+- O botão separado **Copiar link** gera um endereço que abre diretamente o formulário de entrada daquela sala, com o código já preenchido.
 - O fluxo de entrada em sala não depende mais de **Anonymous Auth**, então o erro `auth/admin-restricted-operation` deixa de acontecer para convidados.
 - Apenas quem cria a sala precisa estar logado com **Google**.
 - Quem entra na sala pode:
