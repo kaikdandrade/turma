@@ -63,3 +63,12 @@ firebase deploy --only hosting,database,storage
 ## Observação sobre Cloud Storage
 
 O modo de PDF usa Cloud Storage for Firebase. Em 2026, o Firebase exige que projetos com Cloud Storage estejam no plano Blaze, embora ainda exista cota sem cobrança dependendo da região e do uso.
+
+## Revisão v7 — controles de formulário
+
+- Radios do modal de configurações receberam estilo próprio da interface Qlashh.
+- Checkboxes agora funcionam como switches personalizados.
+- Campos numéricos das configurações não usam mais `input type="number"` nem os spinners nativos do navegador.
+- Tempos e quantidade de respostas usam campos `text` com `inputmode="numeric"`, filtragem por JavaScript e botões de diminuir/aumentar.
+- O código da sala continua oculto por padrão.
+- O botão de visualização usa somente o ícone de olho: o código aparece apenas enquanto o botão está pressionado e volta a ser ocultado ao soltar ou sair do botão.
