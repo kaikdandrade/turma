@@ -65,7 +65,7 @@
             ".validate": "newData.hasChildren(['answers','submittedAt'])"
           }
         },
-        ".write": "!newData.exists() && !data.child('players').exists()"
+        ".write": "!newData.exists() && ((auth != null && data.child('meta').child('ownerUid').val() === auth.uid) || !data.child('players').exists())"
       }
     },
     "roomSecrets": {

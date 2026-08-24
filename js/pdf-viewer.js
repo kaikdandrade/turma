@@ -67,7 +67,7 @@ export class QlashPdfViewer {
 
   paintShell() {
     this.root.innerHTML = `
-      <div class="custom-pdf-shell" data-pdf-shell>
+      <div class="custom-pdf-shell is-loading" data-pdf-shell>
         <div class="custom-pdf-toolbar">
           <div class="custom-pdf-file">
             <span class="custom-pdf-label">PDF</span>
@@ -98,7 +98,7 @@ export class QlashPdfViewer {
         <div class="custom-pdf-progress"><span data-pdf-progress></span></div>
         <div class="custom-pdf-stage" data-pdf-stage>
           <div class="custom-pdf-page-frame">
-            <div class="custom-pdf-loading" data-pdf-loading>Preparando PDF...</div>
+            <div class="custom-pdf-loading" data-pdf-loading><span class="pdf-loading-spinner" aria-hidden="true"></span><strong>Abrindo PDF...</strong></div>
             <canvas class="custom-pdf-canvas" data-pdf-canvas hidden></canvas>
           </div>
         </div>
@@ -228,6 +228,9 @@ export class QlashPdfViewer {
     }
     if (loading) loading.hidden = true;
     canvas.hidden = false;
+    const shell = this.root.querySelector("[data-pdf-shell]");
+    shell?.classList.remove("is-loading");
+    shell?.classList.add("is-ready");
     this.updateToolbar();
   }
 

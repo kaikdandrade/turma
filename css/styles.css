@@ -2513,3 +2513,135 @@ body,
   .custom-pdf-shell { min-height: 580px; }
   .countdown-overlay-card { min-height: 360px; padding: 26px 20px; }
 }
+
+/* v17 - persistência, encerramento explícito, respostas matemáticas e carregamento do PDF */
+.room-header-actions,
+.room-header-actions:not(.owner-actions-visible) {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.compact-dialog { width: min(520px, calc(100% - 24px)); }
+.close-room-shell { width: 100%; }
+.close-room-warning {
+  margin: 0;
+  color: #d8eaff;
+  line-height: 1.65;
+}
+
+.room-closed-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1800;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 9, 31, .86);
+  backdrop-filter: blur(14px);
+}
+.room-closed-overlay[hidden] { display: none !important; }
+.room-closed-card {
+  width: min(520px, 100%);
+  padding: 28px;
+  text-align: center;
+  border-radius: 26px;
+  border: 1px solid rgba(116, 218, 255, .18);
+  background: linear-gradient(180deg, rgba(8, 39, 98, .98), rgba(4, 24, 67, .98));
+  box-shadow: 0 30px 90px rgba(0,0,0,.45);
+}
+.room-closed-card h2 { margin: 10px 0 8px; font-family: "Baloo 2", Inter, sans-serif; }
+.room-closed-card p { margin: 0 0 20px; color: #bcd8f4; line-height: 1.6; }
+.room-closed-mascot { width: 110px; margin: 0 auto 14px; }
+
+.math-input-hint {
+  margin: 0;
+  color: #86acd3;
+  font-size: .72rem;
+  line-height: 1.45;
+}
+.math-answer-field {
+  min-height: 82px;
+  line-height: 1.55;
+  white-space: normal;
+}
+.math-answer-field.math-answer-field-large { min-height: 104px; }
+.math-toolbar { display: none !important; }
+
+/* O carregamento do PDF fica compacto até a primeira página estar realmente renderizada. */
+.qlash-pdf-viewer { min-height: 0; }
+.custom-pdf-shell { min-height: 0; }
+.custom-pdf-shell.is-loading .custom-pdf-stage {
+  min-height: 190px;
+  max-height: 220px;
+  padding: 18px;
+  align-items: center;
+}
+.custom-pdf-shell.is-loading .custom-pdf-page-frame {
+  min-height: 150px;
+  width: 100%;
+  min-width: 0;
+  place-items: center;
+  background: transparent;
+}
+.custom-pdf-shell.is-loading .custom-pdf-loading {
+  min-height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  color: #b9d8f4;
+}
+.pdf-loading-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255,255,255,.12);
+  border-top-color: #24daf2;
+  animation: spin .75s linear infinite;
+}
+.custom-pdf-shell.is-ready { min-height: 720px; }
+.custom-pdf-shell.is-ready .custom-pdf-stage { min-height: 640px; }
+
+@media (max-width: 700px) {
+  .room-header-actions,
+  .room-header-actions:not(.owner-actions-visible) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .custom-pdf-shell.is-loading .custom-pdf-stage { min-height: 170px; max-height: 200px; }
+  .custom-pdf-shell.is-ready { min-height: 580px; }
+  .custom-pdf-shell.is-ready .custom-pdf-stage { min-height: 520px; }
+}
+
+.math-multiline-editor {
+  display: grid;
+  gap: 0;
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(143,215,255,.18);
+  background: rgba(2,20,62,.62);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+.math-multiline-editor:focus-within {
+  border-color: rgba(75,218,255,.55);
+  box-shadow: 0 0 0 4px rgba(18,172,255,.08);
+}
+.math-multiline-editor-large { min-height: 118px; }
+.math-answer-line {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #f7fbff;
+  font-size: 1.12rem;
+  --caret-color: #6be8ff;
+  --selection-background-color: rgba(33,183,255,.25);
+  --contains-highlight-background-color: rgba(33,183,255,.14);
+}
+.math-answer-line + .math-answer-line {
+  border-top: 1px solid rgba(126,213,255,.09);
+}
+.math-answer-line:focus-within { outline: none; box-shadow: none; }

@@ -145,8 +145,12 @@ async function deleteRoomData(code) {
 }
 
 export async function cleanupRoomIfEmpty(code) {
-  const playersSnap = await get(ref(db, `rooms/${code}/players`));
-  if (Object.keys(playersSnap.val() || {}).length === 0) {
+  const membersSnap = await get(ref(db, `rooms/${code}/members`));
+  if (Object.keys(membersSnap.val() || {}).length === 0) {
+    const players = (await get(ref(db, `rooms/${code}/players`))).val() || {};
+    for (const playerId of Object.keys(players)) {
+      try { await remove(ref(db, `rooms/${code}/players/${playerId}`)); } catch {}
+    }
     await deleteRoomData(code);
     return true;
   }
@@ -169,9 +173,40 @@ export async function leaveRoom(code, playerId) {
   await clearPresenceListener();
   await Promise.allSettled([
     remove(ref(db, `rooms/${code}/players/${playerId}`)),
-    remove(ref(db, `rooms/${code}/members/${playerId}`))
+    remove(ref(db, `rooms/${code}/members/${playerId}`)),
+    remove(ref(db, `rooms/${code}/progress/${playerId}`)),
+    remove(ref(db, `rooms/${code}/playerOrders/${playerId}`)),
+    remove(ref(db, `rooms/${code}/pdfResponses/${playerId}`)),
+    remove(ref(db, `scores/${code}/${playerId}`)),
+    remove(ref(db, `voiceRooms/${code}/participants/${playerId}`)),
+    remove(ref(db, `voiceRooms/${code}/signals/${playerId}`))
   ]);
   await cleanupRoomIfEmpty(code);
+}
+
+export async function closeRoom(code) {
+  const user = auth.currentUser;
+  const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+  const meta = metaSnap.val();
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) {
+    throw new Error("Somente o criador pode fechar a sala.");
+  }
+
+  const now = await getServerNow();
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "closed",
+    closedAt: now,
+    updatedAt: now
+  });
+
+  // Dá tempo para os clientes conectados receberem o aviso antes da exclusão definitiva.
+  await new Promise((resolve) => setTimeout(resolve, 900));
+
+  const players = (await get(ref(db, `rooms/${code}/players`))).val() || {};
+  for (const playerId of Object.keys(players)) {
+    try { await remove(ref(db, `rooms/${code}/players/${playerId}`)); } catch {}
+  }
+  await deleteRoomData(code);
 }
 
 const PDF_MAX_BYTES = 4 * 1024 * 1024;
@@ -472,7 +507,7 @@ export async function finalizeQuestionGame(code) {
     get(ref(db, `rooms/${code}/questions`)),
     get(ref(db, `rooms/${code}/responses`)),
     get(ref(db, `roomSecrets/${code}/keys`)),
-    get(ref(db, `rooms/${code}/players`))
+    get(ref(db, `rooms/${code}/members`))
   ]);
   const meta = metaSnap.val();
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) return false;
@@ -516,7 +551,7 @@ export async function finalizePdfGame(code, { force = false } = {}) {
   const user = auth.currentUser;
   const [metaSnap, membersSnap, responsesSnap] = await Promise.all([
     get(ref(db, `rooms/${code}/meta`)),
-    get(ref(db, `rooms/${code}/players`)),
+    get(ref(db, `rooms/${code}/members`)),
     get(ref(db, `rooms/${code}/pdfResponses`))
   ]);
   const meta = metaSnap.val();
