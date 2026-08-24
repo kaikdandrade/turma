@@ -14,19 +14,19 @@ import {
   get,
   set,
   update,
-  remove,
   onValue,
   onDisconnect,
   push,
   serverTimestamp,
-  runTransaction
+  runTransaction,
+  remove
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const configLooksReady = !Object.values(firebaseConfig).some((value) => String(value).includes("COLE_") || String(value).includes("SEU_PROJETO"));
 
 if (!configLooksReady) {
-  console.warn("QLashh: configure js/firebase-config.js antes de usar o Firebase.");
+  console.warn("Qlash: configure o arquivo js/firebase-config.js antes de usar o Firebase.");
 }
 
 const app = initializeApp(firebaseConfig);
@@ -46,12 +46,12 @@ export {
   get,
   set,
   update,
-  remove,
   onValue,
   onDisconnect,
   push,
   serverTimestamp,
   runTransaction,
+  remove,
   signOut,
   onAuthStateChanged
 };

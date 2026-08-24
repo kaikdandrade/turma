@@ -3,168 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111827">
+  <meta name="theme-color" content="#0e4cff">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>QLashh</title>
+  <title>Qlashh</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/svg+xml" href="./assets/qlashh-logo.svg">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <link rel="stylesheet" href="./css/styles.css">
 </head>
-<body>
+<body class="landing-body">
   <div class="ambient ambient-a"></div>
   <div class="ambient ambient-b"></div>
+  <div class="ambient ambient-c"></div>
 
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="QLashh - início">
-      <img class="brand-logo" src="./assets/qlashh-logo.svg" alt="QLashh">
-      <span>
-        <strong>QLashh</strong>
-        <small>gincanas de estudo em tempo real</small>
-      </span>
-    </a>
-
-    <div id="authArea" class="auth-area"></div>
+  <header class="site-header">
+    <div class="shell nav-row">
+      <a class="brand-lockup" href="./index.html" aria-label="Qlash">
+        <img src="./assets/qlash-logo.png" alt="Qlash" class="brand-logo-full">
+      </a>
+      <nav class="landing-nav">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#recursos">Recursos</a>
+        <a href="./arena.html" class="btn btn-primary">Ir para a arena</a>
+      </nav>
+    </div>
   </header>
 
-  <main id="app" class="app-shell" aria-live="polite">
-    <section id="homeView" class="view active">
-      <div class="hero-grid">
-        <article class="hero-copy">
-          <span class="eyebrow">ESTUDE. CRIE. COMPITA.</span>
-          <h1>Transforme a revisão em uma gincana multiplayer.</h1>
-          <p>
-            Crie uma sala, chame até 10 pessoas, escrevam questões contra o relógio
-            e disputem uma sequência de perguntas de múltipla escolha e discursivas.
-          </p>
-          <div class="feature-row">
-            <span>Tempo real</span>
-            <span>Questões colaborativas</span>
-            <span>Votação discursiva</span>
-          </div>
-        </article>
-
-        <section class="home-panel card">
-          <div class="tabs" role="tablist">
-            <button class="tab active" data-home-tab="join" type="button">Entrar em sala</button>
-            <button class="tab" data-home-tab="create" type="button">Criar sala</button>
-          </div>
-
-          <div id="joinPanel" class="tab-panel active">
-            <div class="section-heading">
-              <div>
-                <span class="kicker">ENTRAR</span>
-                <h2 id="joinPanelTitle">Participar de uma gincana</h2>
-              </div>
-              <span id="joinPanelPill" class="pill">Google opcional</span>
-            </div>
-
-            <form id="joinForm" class="form-stack">
-              <label>
-                <span>Código da sala</span>
-                <input id="joinCode" name="code" maxlength="6" autocomplete="off" placeholder="EX.: A7K9Q2" required>
-              </label>
-              <label>
-                <span>Seu apelido</span>
-                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Como você quer aparecer?" required>
-              </label>
-
-              <button class="btn btn-primary btn-block" type="submit">Entrar na sala</button>
-              <p id="joinIdentityHint" class="helper"></p>
-            </form>
-          </div>
-
-          <div id="createPanel" class="tab-panel">
-            <div class="section-heading">
-              <div>
-                <span class="kicker">CRIAR</span>
-                <h2>Configurar uma nova sala</h2>
-              </div>
-              <span class="pill pill-google">Google obrigatório</span>
-            </div>
-
-            <form id="createForm" class="form-stack">
-              <label>
-                <span>Seu apelido na sala</span>
-                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Kaik" required>
-              </label>
-
-              <div class="form-grid two">
-                <label>
-                  <span>Máximo de jogadores</span>
-                  <input id="maxPlayers" name="maxPlayers" type="number" min="2" max="10" value="10" required>
-                </label>
-                <label>
-                  <span>Tempo para criar questões</span>
-                  <div class="input-suffix">
-                    <input id="creationSeconds" name="creationSeconds" type="number" min="15" max="300" step="5" value="60" required>
-                    <span>s</span>
-                  </div>
-                </label>
-              </div>
-
-              <label>
-                <span>Tempo para responder cada questão</span>
-                <div class="input-suffix">
-                  <input id="answerSeconds" name="answerSeconds" type="number" min="5" max="180" step="5" value="30" required>
-                  <span>s</span>
-                </div>
-              </label>
-
-              <button id="createRoomButton" class="btn btn-primary btn-block" type="submit">Criar sala</button>
-              <p id="createIdentityHint" class="helper"></p>
-            </form>
-          </div>
-        </section>
+  <main>
+    <section class="hero-section shell">
+      <div class="hero-copy hero-copy-wide">
+        <span class="section-tag">ESTUDO COM ENERGIA E LEVEZA</span>
+        <h1>Qlash transforma estudo em desafio colaborativo.</h1>
+        <p>
+          Monte uma sala, chame sua turma, escrevam perguntas, respondam em tempo real e discutam as respostas.
+          O Qlash foi pensado para manter o estudo mais vivo, mais claro e mais envolvente por mais tempo.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="./arena.html">Começar agora</a>
+          <a class="btn btn-secondary" href="#como-funciona">Ver funcionamento</a>
+        </div>
+        <div class="hero-pills">
+          <span>Multiplayer em tempo real</span>
+          <span>Perguntas discursivas e objetivas</span>
+          <span>Design leve e confiante</span>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <img src="./assets/qlash-logo.png" alt="Logo Qlash" class="hero-logo">
+        <img src="./assets/qlash-mascot.png" alt="Mascote Qlash" class="hero-mascot">
       </div>
     </section>
 
-    <section id="roomView" class="view">
-      <div class="room-layout">
-        <aside class="room-sidebar card">
-          <div class="room-code-box">
-            <span>SALA</span>
-            <strong id="roomCodeLabel">------</strong>
-            <div class="room-code-actions">
-              <button id="copyCodeButton" class="btn btn-ghost btn-small" type="button">Copiar código</button>
-              <button id="copyRoomLinkButton" class="btn btn-ghost btn-small" type="button">Copiar link</button>
-            </div>
-          </div>
+    <section id="como-funciona" class="info-section shell">
+      <div class="section-heading-center">
+        <span class="section-tag">COMO FUNCIONA</span>
+        <h2>Uma dinâmica simples e boa para estudar em grupo.</h2>
+      </div>
+      <div class="feature-grid large-grid">
+        <article class="feature-card">
+          <h3>1. Crie a sala</h3>
+          <p>Entre com Google, dê um nome para a sala e defina seu apelido.</p>
+        </article>
+        <article class="feature-card">
+          <h3>2. Convide a turma</h3>
+          <p>Compartilhe o código ou o link da sala. Cada participante entra apenas com apelido.</p>
+        </article>
+        <article class="feature-card">
+          <h3>3. Ajuste as regras</h3>
+          <p>Dentro da sala, o dono configura tempo, tipos de questões e se a partida terá pontuação.</p>
+        </article>
+        <article class="feature-card">
+          <h3>4. Criem perguntas</h3>
+          <p>Todos escrevem o máximo de questões possível durante a fase de criação.</p>
+        </article>
+        <article class="feature-card">
+          <h3>5. Respondam e debatam</h3>
+          <p>As perguntas circulam pela sala e as discursivas podem ser discutidas e contestadas.</p>
+        </article>
+        <article class="feature-card">
+          <h3>6. Aprendam jogando</h3>
+          <p>Os jogadores são ordenados pelos pontos da partida e a sala inteira aprende junto.</p>
+        </article>
+      </div>
+    </section>
 
-          <div class="sidebar-block">
-            <div class="sidebar-title">
-              <span>Jogadores</span>
-              <strong id="playerCountLabel">0/0</strong>
-            </div>
-            <div id="playerList" class="player-list"></div>
-          </div>
+    <section id="recursos" class="info-section shell">
+      <div class="split-section">
+        <div>
+          <span class="section-tag">RECURSOS</span>
+          <h2>Projetado com a identidade do Qlash.</h2>
+          <p>
+            A paleta usa tons de azul e ciano para transmitir confiança, foco e leveza, com amarelo como cor de energia.
+            O visual é mais animado, com brilhos suaves, profundidade e microinterações, para deixar o ambiente agradável
+            e mais estimulante durante sessões de estudo mais longas.
+          </p>
+        </div>
+        <div class="resource-list">
+          <div class="resource-item"><strong>Sala com nome</strong><span>Organize por matéria, turma ou revisão.</span></div>
+          <div class="resource-item"><strong>Configuração interna</strong><span>As regras ficam dentro da sala, não na criação.</span></div>
+          <div class="resource-item"><strong>Modo objetivo e discursivo</strong><span>Você decide o que a sala pode usar.</span></div>
+          <div class="resource-item"><strong>Lista de jogadores</strong><span>Ordenada pelos pontos da rodada, sem ranking separado.</span></div>
+        </div>
+      </div>
+    </section>
 
-          <div class="sidebar-block">
-            <div class="sidebar-title"><span>Placar</span></div>
-            <div id="scoreList" class="score-list"></div>
-          </div>
-        </aside>
-
-        <section class="game-card card">
-          <div id="phaseHeader" class="phase-header"></div>
-          <div id="gameContent" class="game-content"></div>
-        </section>
+    <section class="cta-section shell">
+      <div class="cta-card">
+        <div>
+          <span class="section-tag">PRONTO PARA USAR</span>
+          <h2>Abra a arena e comece sua gincana.</h2>
+          <p>Crie a sala, compartilhe e transforme revisão em estudo ativo.</p>
+        </div>
+        <a class="btn btn-primary btn-large" href="./arena.html">Abrir arena</a>
       </div>
     </section>
   </main>
-
-  <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
-
-  <template id="spinnerTemplate">
-    <div class="spinner-wrap">
-      <div class="spinner"></div>
-      <span>Carregando...</span>
-    </div>
-  </template>
-
-  <script type="module" src="./js/app.js?v=20260819-3"></script>
 </body>
 </html>

@@ -6,8 +6,8 @@
       "$room": {
         "meta": {
           ".read": true,
-          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid)))",
-          ".validate": "newData.hasChildren(['ownerUid','ownerNickname','phase','maxPlayers','creationSeconds','answerSeconds']) && newData.child('ownerNickname').isString() && newData.child('ownerNickname').val().length >= 2 && newData.child('ownerNickname').val().length <= 18 && newData.child('maxPlayers').isNumber() && newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 10 && newData.child('creationSeconds').isNumber() && newData.child('creationSeconds').val() >= 15 && newData.child('creationSeconds').val() <= 300 && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 180"
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['roomName','ownerUid','ownerPlayerId','ownerNickname','phase','maxPlayers','creationSeconds','answerSeconds','allowMultiple','allowDiscursive','scoringEnabled']) && newData.child('roomName').isString() && newData.child('roomName').val().length >= 3 && newData.child('roomName').val().length <= 40 && newData.child('ownerNickname').isString() && newData.child('ownerNickname').val().length >= 2 && newData.child('ownerNickname').val().length <= 18 && newData.child('maxPlayers').isNumber() && newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 10 && newData.child('creationSeconds').isNumber() && newData.child('creationSeconds').val() >= 15 && newData.child('creationSeconds').val() <= 300 && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 180 && newData.child('allowMultiple').isBoolean() && newData.child('allowDiscursive').isBoolean() && newData.child('scoringEnabled').isBoolean()"
         },
         "players": {
           ".read": true,
@@ -20,7 +20,7 @@
           ".read": true,
           "$qid": {
             ".write": "root.child('rooms').child($room).child('meta').child('phase').val() === 'creating'",
-            ".validate": "newData.hasChildren(['authorUid','authorNickname','type','text','createdAt']) && newData.child('authorUid').isString() && newData.child('authorUid').val().length >= 2 && newData.child('authorUid').val().length <= 64 && newData.child('authorNickname').isString() && newData.child('authorNickname').val().length >= 2 && newData.child('authorNickname').val().length <= 18 && newData.child('text').isString() && newData.child('text').val().length >= 5 && newData.child('text').val().length <= 500 && (newData.child('type').val() === 'multiple' || newData.child('type').val() === 'discursive')"
+            ".validate": "newData.hasChildren(['authorUid','authorNickname','type','text','createdAt']) && newData.child('authorUid').isString() && newData.child('authorNickname').isString() && newData.child('authorNickname').val().length >= 2 && newData.child('authorNickname').val().length <= 18 && newData.child('text').isString() && newData.child('text').val().length >= 5 && newData.child('text').val().length <= 500 && (newData.child('type').val() === 'multiple' || newData.child('type').val() === 'discursive')"
           }
         },
         "questionOrder": {
@@ -55,7 +55,7 @@
           "$qid": {
             ".read": "(auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || root.child('rooms').child($room).child('meta').child('phase').val() === 'result' || root.child('rooms').child($room).child('meta').child('phase').val() === 'finished'",
             ".write": "root.child('rooms').child($room).child('meta').child('phase').val() === 'creating'",
-            ".validate": "newData.hasChildren(['authorUid','correctIndex']) && newData.child('authorUid').isString() && newData.child('authorUid').val().length >= 2 && newData.child('authorUid').val().length <= 64 && newData.child('correctIndex').isNumber() && newData.child('correctIndex').val() >= 0 && newData.child('correctIndex').val() <= 5"
+            ".validate": "newData.hasChildren(['authorUid','correctIndex']) && newData.child('authorUid').isString() && newData.child('correctIndex').isNumber() && newData.child('correctIndex').val() >= 0 && newData.child('correctIndex').val() <= 5"
           }
         }
       }

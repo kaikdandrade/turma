@@ -17,6 +17,10 @@ export function cleanNickname(value = "") {
   return String(value).trim().replace(/\s+/g, " ").slice(0, 18);
 }
 
+export function cleanRoomName(value = "") {
+  return String(value).trim().replace(/\s+/g, " ").slice(0, 40);
+}
+
 export function randomRoomCode(length = 6) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let result = "";
@@ -46,10 +50,4 @@ export function formatTimer(ms) {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-}
-
-export function uidToColorSeed(uid = "") {
-  let hash = 0;
-  for (let i = 0; i < uid.length; i++) hash = ((hash << 5) - hash + uid.charCodeAt(i)) | 0;
-  return Math.abs(hash) % 360;
 }

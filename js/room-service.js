@@ -25,7 +25,7 @@ export async function getServerNow() {
   }
 }
 
-export async function createRoom({ nickname, maxPlayers, creationSeconds, answerSeconds }) {
+export async function createRoom({ roomName, nickname }) {
   const user = auth.currentUser;
   if (!isGoogleUser(user)) throw new Error("Faça login com Google para criar uma sala.");
 
@@ -41,12 +41,17 @@ export async function createRoom({ nickname, maxPlayers, creationSeconds, answer
 
   const now = await getServerNow();
   const meta = {
+    roomName,
     ownerUid: user.uid,
+    ownerPlayerId: user.uid,
     ownerNickname: nickname,
     phase: "lobby",
-    maxPlayers,
-    creationSeconds,
-    answerSeconds,
+    maxPlayers: 10,
+    creationSeconds: 60,
+    answerSeconds: 30,
+    allowMultiple: true,
+    allowDiscursive: true,
+    scoringEnabled: true,
     currentQuestionId: "",
     currentIndex: -1,
     phaseEndsAt: 0,
@@ -89,7 +94,7 @@ export async function joinPlayer(code, playerId, nickname, { google = false } = 
     google: Boolean(google)
   });
 
-  localStorage.setItem(`qlashh:nickname:${code}:${playerId}`, nickname);
+  localStorage.setItem(`qlash:nickname:${code}:${playerId}`, nickname);
   await setupPresence(code, playerId);
   return meta;
 }
@@ -115,8 +120,27 @@ export function clearPresenceListener() {
   presenceUnsubscribe = null;
 }
 
+export async function updateRoomSettings(code, patch) {
+  const user = auth.currentUser;
+  if (!isGoogleUser(user)) throw new Error("Apenas o dono autenticado pode alterar as configurações.");
+  const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+  const meta = metaSnap.val();
+  if (!meta) throw new Error("Sala não encontrada.");
+  if (meta.ownerUid !== user.uid) throw new Error("Somente o dono da sala pode alterar as configurações.");
+  if (meta.phase !== "lobby") throw new Error("As configurações só podem ser alteradas no lobby.");
+
+  await update(ref(db, `rooms/${code}/meta`), {
+    ...patch,
+    updatedAt: await getServerNow()
+  });
+}
+
 export async function submitQuestion(code, playerId, payload) {
   if (!playerId) throw new Error("Você não está identificado nesta sala.");
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta) throw new Error("Sala não encontrada.");
+  if (payload.type === "multiple" && !meta.allowMultiple) throw new Error("A sala não está aceitando múltipla escolha.");
+  if (payload.type === "discursive" && !meta.allowDiscursive) throw new Error("A sala não está aceitando questões discursivas.");
 
   const qRef = push(ref(db, `rooms/${code}/questions`));
   const questionId = qRef.key;
@@ -130,9 +154,7 @@ export async function submitQuestion(code, playerId, payload) {
     createdAt: now
   };
 
-  if (payload.type === "multiple") {
-    publicQuestion.options = payload.options;
-  }
+  if (payload.type === "multiple") publicQuestion.options = payload.options;
 
   const writes = {};
   writes[`rooms/${code}/questions/${questionId}`] = publicQuestion;
@@ -142,7 +164,6 @@ export async function submitQuestion(code, playerId, payload) {
       correctIndex: payload.correctIndex
     };
   }
-
   await update(ref(db), writes);
   return questionId;
 }
@@ -151,6 +172,7 @@ export async function startCreationPhase(code) {
   const now = await getServerNow();
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
   if (!meta) throw new Error("Sala não encontrada.");
+  if (!meta.allowMultiple && !meta.allowDiscursive) throw new Error("Ative pelo menos um tipo de questão.");
 
   await update(ref(db, `rooms/${code}/meta`), {
     phase: "creating",
@@ -172,8 +194,8 @@ export async function finalizeCreationPhase(code) {
   const ids = Object.keys(questions);
 
   if (!ids.length) {
-    await update(ref(db, `rooms/${code}/meta`), { phase: "lobby", phaseEndsAt: 0 });
-    throw new Error("Ninguém criou questões. A sala voltou ao lobby.");
+    await update(ref(db, `rooms/${code}/meta`), { phase: "lobby", phaseEndsAt: 0, updatedAt: await getServerNow() });
+    throw new Error("Nenhuma questão foi criada. A sala voltou ao lobby.");
   }
 
   const order = shuffle(ids);
@@ -223,9 +245,11 @@ export async function finishAnswerPhase(code) {
   const responses = responsesSnap.val() || {};
   const correctIndex = Number(keySnap.val()?.correctIndex);
 
-  for (const [uid, response] of Object.entries(responses)) {
-    if (Number(response.value) === correctIndex) {
-      await runTransaction(ref(db, `scores/${code}/${uid}`), (score) => Number(score || 0) + 100);
+  if (meta.scoringEnabled) {
+    for (const [uid, response] of Object.entries(responses)) {
+      if (Number(response.value) === correctIndex) {
+        await runTransaction(ref(db, `scores/${code}/${uid}`), (score) => Number(score || 0) + 100);
+      }
     }
   }
 
@@ -260,10 +284,12 @@ export async function finishVoting(code) {
   const onlineCount = Object.values(players).filter((p) => p?.online).length;
   const threshold = Math.max(1, Math.ceil(onlineCount / 2));
 
-  for (const uid of Object.keys(responses)) {
-    const voteCount = Object.values(votes[uid] || {}).filter(Boolean).length;
-    if (voteCount < threshold) {
-      await runTransaction(ref(db, `scores/${code}/${uid}`), (score) => Number(score || 0) + 100);
+  if (meta.scoringEnabled) {
+    for (const uid of Object.keys(responses)) {
+      const voteCount = Object.values(votes[uid] || {}).filter(Boolean).length;
+      if (voteCount < threshold) {
+        await runTransaction(ref(db, `scores/${code}/${uid}`), (score) => Number(score || 0) + 100);
+      }
     }
   }
 
@@ -281,7 +307,9 @@ export async function goToNextQuestion(code) {
   ]);
   const meta = metaSnap.val();
   const orderValue = orderSnap.val() || [];
-  const order = Array.isArray(orderValue) ? orderValue : Object.keys(orderValue).sort((a,b) => Number(a) - Number(b)).map((k) => orderValue[k]);
+  const order = Array.isArray(orderValue)
+    ? orderValue
+    : Object.keys(orderValue).sort((a, b) => Number(a) - Number(b)).map((k) => orderValue[k]);
   const nextIndex = Number(meta.currentIndex) + 1;
   const now = await getServerNow();
 

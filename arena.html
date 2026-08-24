@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0e4cff">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Qlash Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body class="arena-body">
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+  <div class="ambient ambient-c"></div>
+
+  <header class="site-header arena-header">
+    <div class="shell nav-row">
+      <a class="brand-lockup compact" href="./index.html" aria-label="Qlash">
+        <img src="./assets/qlash-logo.png" alt="Qlash" class="brand-logo-full small">
+      </a>
+      <div id="authArea" class="auth-area"></div>
+    </div>
+  </header>
+
+  <main class="shell arena-shell" aria-live="polite">
+    <section id="homeView" class="view active">
+      <div class="arena-home-grid">
+        <section class="welcome-card panel">
+          <div class="welcome-content">
+            <span class="section-tag">QLASH ARENA</span>
+            <h1>Crie uma sala ou entre em uma já existente.</h1>
+            <p>
+              Aqui acontece a partida. Você só precisa do nome da sala e do seu apelido para criar,
+              ou do código da sala e do apelido para entrar.
+            </p>
+            <img src="./assets/qlash-mascot.png" alt="Mascote Qlash" class="welcome-mascot">
+          </div>
+        </section>
+
+        <section class="home-panel panel">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-home-tab="join" type="button">Entrar</button>
+            <button class="tab" data-home-tab="create" type="button">Criar</button>
+          </div>
+
+          <div id="joinPanel" class="tab-panel active">
+            <div class="section-heading">
+              <div>
+                <span class="kicker">ENTRAR</span>
+                <h2 id="joinPanelTitle">Entrar em uma sala</h2>
+              </div>
+              <span class="pill">Google opcional</span>
+            </div>
+
+            <form id="joinForm" class="form-stack">
+              <label>
+                <span>Código da sala</span>
+                <input id="joinCode" name="code" maxlength="6" autocomplete="off" placeholder="EX.: A7K9Q2" required>
+              </label>
+              <label>
+                <span>Seu apelido</span>
+                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Como você quer aparecer?" required>
+              </label>
+              <button class="btn btn-primary btn-block" type="submit">Entrar na sala</button>
+              <p id="joinIdentityHint" class="helper"></p>
+            </form>
+          </div>
+
+          <div id="createPanel" class="tab-panel">
+            <div class="section-heading">
+              <div>
+                <span class="kicker">CRIAR</span>
+                <h2>Criar nova sala</h2>
+              </div>
+              <span class="pill pill-google">Google obrigatório</span>
+            </div>
+
+            <form id="createForm" class="form-stack">
+              <label>
+                <span>Nome da sala</span>
+                <input id="roomName" name="roomName" minlength="3" maxlength="40" placeholder="Ex.: Estrutura de Dados - Revisão" required>
+              </label>
+              <label>
+                <span>Seu apelido</span>
+                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Kaik" required>
+              </label>
+              <button id="createRoomButton" class="btn btn-primary btn-block" type="submit">Criar sala</button>
+              <p id="createIdentityHint" class="helper"></p>
+            </form>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="roomView" class="view">
+      <div class="room-layout qlash-layout">
+        <aside class="room-sidebar panel">
+          <div class="room-code-box qlash-code-box">
+            <span>SALA</span>
+            <strong id="roomCodeLabel">------</strong>
+            <p id="roomNameLabel" class="room-name-label">Nome da sala</p>
+            <div class="room-code-actions">
+              <button id="copyCodeButton" class="btn btn-ghost btn-small" type="button">Copiar código</button>
+              <button id="copyRoomLinkButton" class="btn btn-ghost btn-small" type="button">Copiar link</button>
+            </div>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-title">
+              <span>Jogadores na sala</span>
+              <strong id="playerCountLabel">0/0</strong>
+            </div>
+            <div id="playerList" class="player-list"></div>
+          </div>
+        </aside>
+
+        <section class="game-card panel">
+          <div id="phaseHeader" class="phase-header"></div>
+          <div id="gameContent" class="game-content"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
+
+  <template id="spinnerTemplate">
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+      <span>Carregando...</span>
+    </div>
+  </template>
+
+  <script type="module" src="./js/arena.js?v=20260820-1"></script>
+</body>
+</html>
