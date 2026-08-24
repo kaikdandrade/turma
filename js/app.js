@@ -7,7 +7,6 @@ import {
   signOut,
   configLooksReady,
   loginWithGoogle,
-  ensureGuestSession,
   isGoogleUser
 } from "./firebase-service.js";
 import {
@@ -51,6 +50,7 @@ const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)]
 
 const state = {
   user: null,
+  playerId: null,
   roomCode: null,
   meta: null,
   players: {},
@@ -69,6 +69,37 @@ const state = {
   liveResponses: {},
   finalizeLock: false
 };
+
+
+function guestStorageKey() {
+  return "qlashh:guestId";
+}
+
+function roomPlayerStorageKey(code) {
+  return `qlashh:roomPlayer:${code}`;
+}
+
+function getOrCreateGuestId() {
+  let guestId = localStorage.getItem(guestStorageKey());
+  if (!guestId) {
+    guestId = `guest_${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(guestStorageKey(), guestId);
+  }
+  return guestId;
+}
+
+function getStoredRoomPlayerId(code) {
+  return localStorage.getItem(roomPlayerStorageKey(code)) || "";
+}
+
+function rememberRoomPlayerId(code, playerId) {
+  if (!code || !playerId) return;
+  localStorage.setItem(roomPlayerStorageKey(code), playerId);
+}
+
+function resolvePlayerId() {
+  return isGoogleUser(state.user) ? state.user.uid : getOrCreateGuestId();
+}
 
 const homeView = $("#homeView");
 const roomView = $("#roomView");
@@ -99,11 +130,11 @@ function setBusy(button, busy, text = "Processando...") {
 }
 
 function isOwner() {
-  return Boolean(state.user && state.meta && state.user.uid === state.meta.ownerUid);
+  return Boolean(state.playerId && state.meta && state.playerId === state.meta.ownerUid);
 }
 
 function currentNickname() {
-  return state.players[state.user?.uid]?.nickname || "Jogador";
+  return state.players[state.playerId]?.nickname || "Jogador";
 }
 
 function onlinePlayers() {
@@ -144,8 +175,8 @@ function renderAuth() {
     : "Para criar uma sala, faça login com Google pelo botão no topo.";
   $("#createRoomButton").disabled = !google;
   $("#joinIdentityHint").textContent = google
-    ? "Você entrará com sua conta Google, mas o apelido da sala continua obrigatório."
-    : "Sem login Google, você entra como convidado usando apenas o apelido.";
+    ? "Você pode entrar com Google, mas o apelido da sala continua obrigatório."
+    : "Sem login Google, você entra usando apenas o apelido.";
 }
 
 async function handleGoogleLogin() {
@@ -174,6 +205,7 @@ function showHome() {
   clearRoomSubscriptions();
   state.roomCode = null;
   state.meta = null;
+  state.playerId = null;
   updateUrl(null);
 }
 
@@ -201,7 +233,7 @@ async function enterRoom(code) {
   state.selectedOption = null;
   updateUrl(code);
   showRoom();
-  await setupPresence(code, state.user.uid);
+  await setupPresence(code, state.playerId);
 
   state.unsubs.push(listenRoomMeta(code, (meta) => {
     if (!meta) {
@@ -284,7 +316,7 @@ function renderPhaseHeader() {
     result: ["Confira como ficou a rodada", "Resultado"],
     finished: ["Partida encerrada", "Ranking final"]
   };
-  const [small, title] = labels[state.meta.phase] || ["Study Arena", "Sala"];
+  const [small, title] = labels[state.meta.phase] || ["QLashh", "Sala"];
   phaseHeader.innerHTML = `
     <div class="phase-title"><small>${small}</small><strong>${title}</strong></div>
     ${["creating", "answering"].includes(state.meta.phase) ? '<div id="phaseTimer" class="timer">00:00</div>' : ""}
@@ -352,7 +384,7 @@ function renderLobby() {
   const online = onlinePlayers().length;
   gameContent.innerHTML = `
     <div class="center-state"><div class="center-state-inner">
-      <div class="big-icon">🎓</div>
+      <div class="big-icon big-icon-brand">Q</div>
       <h2>${isOwner() ? "Sua sala está pronta" : "Você entrou na sala"}</h2>
       <p>Compartilhe o código <strong>${state.roomCode}</strong>. A partida pode começar com 2 jogadores online.</p>
       <div class="settings-summary">
@@ -464,7 +496,7 @@ function setupQuestionEditor() {
 
     setBusy(button, true, "Salvando...");
     try {
-      await submitQuestion(state.roomCode, payload);
+      await submitQuestion(state.roomCode, state.playerId, payload);
       $("#questionText").value = "";
       if (type === "multiple") {
         options = ["", "", "", ""];
@@ -486,7 +518,7 @@ function renderCreationFeed() {
   const counter = $("#myQuestionCount");
   if (!feed || !counter) return;
   const entries = Object.entries(state.questions).sort((a,b) => Number(b[1].createdAt || 0) - Number(a[1].createdAt || 0));
-  counter.textContent = entries.filter(([, q]) => q.authorUid === state.user.uid).length;
+  counter.textContent = entries.filter(([, q]) => q.authorUid === state.playerId).length;
   feed.innerHTML = entries.map(([, q]) => `
     <div class="creation-item">
       <small>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"} • ${escapeHtml(q.authorNickname)}</small>
@@ -499,7 +531,7 @@ async function renderAnswering() {
   const qid = state.meta.currentQuestionId;
   const [question, response] = await Promise.all([
     getQuestion(state.roomCode, qid),
-    getMyResponse(state.roomCode, qid, state.user.uid)
+    getMyResponse(state.roomCode, qid, state.playerId)
   ]);
   state.currentQuestion = question;
   state.currentResponse = response;
@@ -525,7 +557,7 @@ function renderAnswerArea() {
   if (!area || !q) return;
 
   if (state.currentResponse) {
-    area.innerHTML = `<div class="submitted-state">✓ Resposta enviada. Aguarde os outros jogadores.</div>`;
+    area.innerHTML = `<div class="submitted-state">Resposta enviada. Aguarde os outros jogadores.</div>`;
     return;
   }
 
@@ -546,7 +578,7 @@ function renderAnswerArea() {
     $("#submitMultipleButton")?.addEventListener("click", async (event) => {
       setBusy(event.currentTarget, true, "Enviando...");
       try {
-        await submitAnswer(state.roomCode, state.meta.currentQuestionId, state.selectedOption);
+        await submitAnswer(state.roomCode, state.meta.currentQuestionId, state.playerId, state.selectedOption);
         state.currentResponse = { value: state.selectedOption };
         renderAnswerArea();
       } catch (error) { toast(error.message || "Não foi possível responder.", "error"); setBusy(event.currentTarget, false); }
@@ -560,7 +592,7 @@ function renderAnswerArea() {
       if (!value) return toast("Digite sua resposta antes de enviar.", "error");
       setBusy(event.currentTarget, true, "Enviando...");
       try {
-        await submitAnswer(state.roomCode, state.meta.currentQuestionId, value);
+        await submitAnswer(state.roomCode, state.meta.currentQuestionId, state.playerId, value);
         state.currentResponse = { value };
         renderAnswerArea();
       } catch (error) { toast(error.message || "Não foi possível responder.", "error"); setBusy(event.currentTarget, false); }
@@ -605,8 +637,8 @@ function renderVotingLive() {
         const votesFor = state.liveVotes[targetUid] || {};
         const voteCount = Object.values(votesFor).filter(Boolean).length;
         const invalid = voteCount >= threshold;
-        const myVote = Boolean(votesFor[state.user.uid]);
-        const self = targetUid === state.user.uid;
+        const myVote = Boolean(votesFor[state.playerId]);
+        const self = targetUid === state.playerId;
         return `
           <div class="vote-card ${invalid ? "invalid" : "valid"}">
             <div class="vote-head">
@@ -626,7 +658,7 @@ function renderVotingLive() {
   $$('[data-vote-target]', area).forEach((button) => button.addEventListener("click", async () => {
     const targetUid = button.dataset.voteTarget;
     const currentlyVoted = button.dataset.voted === "true";
-    try { await toggleVote(state.roomCode, state.meta.currentQuestionId, targetUid, !currentlyVoted); }
+    try { await toggleVote(state.roomCode, state.meta.currentQuestionId, state.playerId, targetUid, !currentlyVoted); }
     catch (error) { toast(error.message || "Não foi possível registrar o voto.", "error"); }
   }));
 
@@ -651,7 +683,7 @@ async function renderResult() {
     const correctIndex = Number(key?.correctIndex);
     body = `
       <div class="result-grid">
-        ${(question.options || []).map((option, index) => `<div class="result-option ${index === correctIndex ? "correct" : ""}"><span class="answer-letter">${LETTERS[index]}</span><span>${escapeHtml(option)} ${index === correctIndex ? "✓" : ""}</span></div>`).join("")}
+        ${(question.options || []).map((option, index) => `<div class="result-option ${index === correctIndex ? "correct" : ""}"><span class="answer-letter">${LETTERS[index]}</span><span>${escapeHtml(option)}${index === correctIndex ? " — correta" : ""}</span></div>`).join("")}
       </div>
       <div style="margin-top:18px" class="threshold-box">${Object.values(responses).filter((r) => Number(r.value) === correctIndex).length} de ${Object.keys(responses).length} resposta(s) enviada(s) acertaram.</div>`;
   } else {
@@ -686,7 +718,7 @@ function renderFinished() {
   const ranking = Object.entries(state.players).map(([uid, p]) => ({ uid, name: p.nickname || "Jogador", score: Number(state.scores[uid] || 0) })).sort((a,b) => b.score - a.score || a.name.localeCompare(b.name));
   gameContent.innerHTML = `
     <div class="center-state"><div class="center-state-inner" style="width:min(650px,100%)">
-      <div class="big-icon">🏆</div>
+      <div class="big-icon big-icon-brand">Q</div>
       <h2>Gincana finalizada!</h2>
       <p>Ranking final da sala ${state.roomCode}.</p>
       <div class="ranking">
@@ -702,8 +734,11 @@ async function tryRestoreRoomFromUrl() {
   if (!code) return;
   $("#joinCode").value = code;
   if (!state.user) return;
-  const playerSnap = await get(ref(db, `rooms/${code}/players/${state.user.uid}`));
+  const storedPlayerId = isGoogleUser(state.user) ? state.user.uid : getStoredRoomPlayerId(code);
+  if (!storedPlayerId) return;
+  const playerSnap = await get(ref(db, `rooms/${code}/players/${storedPlayerId}`));
   if (playerSnap.exists()) {
+    state.playerId = storedPlayerId;
     await enterRoom(code);
   }
 }
@@ -727,6 +762,8 @@ $("#createForm").addEventListener("submit", async (event) => {
       creationSeconds: clampNumber($("#creationSeconds").value, 15, 300, 60),
       answerSeconds: clampNumber($("#answerSeconds").value, 5, 180, 30)
     });
+    state.playerId = state.user.uid;
+    rememberRoomPlayerId(code, state.playerId);
     toast(`Sala ${code} criada!`, "success");
     await enterRoom(code);
   } catch (error) {
@@ -747,12 +784,11 @@ $("#joinForm").addEventListener("submit", async (event) => {
   const button = event.submitter;
   setBusy(button, true, "Entrando...");
   try {
-    if (!auth.currentUser) await ensureGuestSession();
-    state.user = auth.currentUser;
     const meta = await roomExists(code);
     if (!meta) throw new Error("Sala não encontrada.");
-    renderAuth();
-    await joinPlayer(code, nickname);
+    state.playerId = resolvePlayerId();
+    await joinPlayer(code, state.playerId, nickname, { google: isGoogleUser(state.user) });
+    rememberRoomPlayerId(code, state.playerId);
     await enterRoom(code);
   } catch (error) {
     console.error(error);
@@ -762,13 +798,22 @@ $("#joinForm").addEventListener("submit", async (event) => {
 });
 
 $("#copyInviteButton").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(state.roomCode);
+    toast("Código da sala copiado!", "success");
+  } catch {
+    toast(`Código da sala: ${state.roomCode}`);
+  }
+});
+
+$("#copyLinkButton").addEventListener("click", async () => {
   const url = new URL(location.href);
   url.searchParams.set("sala", state.roomCode);
   try {
     await navigator.clipboard.writeText(url.toString());
     toast("Link da sala copiado!", "success");
   } catch {
-    toast(`Código da sala: ${state.roomCode}`);
+    toast(url.toString());
   }
 });
 

@@ -5,12 +5,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
-  <title>Study Arena</title>
+  <title>QLashh</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
     rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="./assets/qlashh-logo.svg">
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 
@@ -19,10 +20,10 @@
   <div class="ambient ambient-b"></div>
 
   <header class="topbar">
-    <a class="brand" href="./" aria-label="Study Arena - início">
-      <span class="brand-mark">SA</span>
+    <a class="brand" href="./" aria-label="QLashh - início">
+      <img class="brand-logo" src="./assets/qlashh-logo.svg" alt="QLashh">
       <span>
-        <strong>Study Arena</strong>
+        <strong>QLashh</strong>
         <small>gincanas de estudo em tempo real</small>
       </span>
     </a>
@@ -41,9 +42,9 @@
             e disputem uma sequência de perguntas de múltipla escolha e discursivas.
           </p>
           <div class="feature-row">
-            <span>⚡ Tempo real</span>
-            <span>🧠 Questões colaborativas</span>
-            <span>🗳️ Votação discursiva</span>
+            <span>Tempo real</span>
+            <span>Questões colaborativas</span>
+            <span>Votação discursiva</span>
           </div>
         </article>
 
@@ -132,7 +133,10 @@
           <div class="room-code-box">
             <span>SALA</span>
             <strong id="roomCodeLabel">------</strong>
-            <button id="copyInviteButton" class="btn btn-ghost btn-small" type="button">Copiar convite</button>
+            <div class="room-code-actions">
+              <button id="copyInviteButton" class="btn btn-ghost btn-small" type="button">Copiar código</button>
+              <button id="copyLinkButton" class="btn btn-ghost btn-small" type="button">Copiar link</button>
+            </div>
           </div>
 
           <div class="sidebar-block">

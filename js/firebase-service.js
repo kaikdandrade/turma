@@ -5,7 +5,6 @@ import {
   browserLocalPersistence,
   setPersistence,
   signInWithPopup,
-  signInAnonymously,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
@@ -27,7 +26,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const configLooksReady = !Object.values(firebaseConfig).some((value) => String(value).includes("COLE_") || String(value).includes("SEU_PROJETO"));
 
 if (!configLooksReady) {
-  console.warn("Study Arena: configure js/firebase-config.js antes de usar o Firebase.");
+  console.warn("QLashh: configure js/firebase-config.js antes de usar o Firebase.");
 }
 
 const app = initializeApp(firebaseConfig);
@@ -63,15 +62,6 @@ export function isGoogleUser(user = auth.currentUser) {
 }
 
 export async function loginWithGoogle() {
-  if (auth.currentUser?.isAnonymous) {
-    await signOut(auth);
-  }
   const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
-}
-
-export async function ensureGuestSession() {
-  if (auth.currentUser) return auth.currentUser;
-  const result = await signInAnonymously(auth);
   return result.user;
 }

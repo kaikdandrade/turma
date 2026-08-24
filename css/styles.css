@@ -64,16 +64,12 @@ button { color: inherit; }
   color: var(--text);
   text-decoration: none;
 }
-.brand-mark {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--primary), #4338ca);
-  font-family: "Space Grotesk", sans-serif;
-  font-weight: 800;
-  box-shadow: 0 10px 30px rgba(124, 58, 237, .3);
+.brand-logo {
+  width: 188px;
+  max-width: 42vw;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 12px 28px rgba(124, 58, 237, .18));
 }
 .brand strong { display: block; font-family: "Space Grotesk", sans-serif; font-size: 1.05rem; }
 .brand small { color: var(--muted); font-size: .74rem; }
@@ -376,4 +372,22 @@ input:focus, textarea:focus, select:focus {
   .section-heading { flex-direction: column; }
   .option-edit-row { grid-template-columns: 28px 1fr auto; }
   .auth-area .btn-google { padding: 9px 10px; font-size: .75rem; }
+}
+
+.room-code-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.big-icon-brand {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  font: 800 2rem "Space Grotesk", sans-serif;
+  color: #f8fafc;
+  background: linear-gradient(135deg, var(--primary), #0ea5e9);
+  box-shadow: 0 14px 34px rgba(124, 58, 237, .28);
 }

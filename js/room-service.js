@@ -55,7 +55,7 @@ export async function createRoom({ nickname, maxPlayers, creationSeconds, answer
   };
 
   await set(ref(db, `rooms/${code}/meta`), meta);
-  await joinPlayer(code, nickname);
+  await joinPlayer(code, user.uid, nickname, { google: true });
   return code;
 }
 
@@ -64,15 +64,14 @@ export async function roomExists(code) {
   return snap.exists() ? snap.val() : null;
 }
 
-export async function joinPlayer(code, nickname) {
-  const user = auth.currentUser;
-  if (!user) throw new Error("Sessão de usuário indisponível.");
+export async function joinPlayer(code, playerId, nickname, { google = false } = {}) {
+  if (!playerId) throw new Error("Identidade do jogador indisponível.");
 
   const metaSnap = await get(ref(db, `rooms/${code}/meta`));
   if (!metaSnap.exists()) throw new Error("Sala não encontrada.");
   const meta = metaSnap.val();
 
-  const myRef = ref(db, `rooms/${code}/players/${user.uid}`);
+  const myRef = ref(db, `rooms/${code}/players/${playerId}`);
   const mySnap = await get(myRef);
   const playersSnap = await get(ref(db, `rooms/${code}/players`));
   const players = playersSnap.val() || {};
@@ -87,18 +86,18 @@ export async function joinPlayer(code, nickname) {
     nickname,
     online: true,
     joinedAt: mySnap.exists() ? (mySnap.val().joinedAt || serverTimestamp()) : serverTimestamp(),
-    google: isGoogleUser(user)
+    google: Boolean(google)
   });
 
-  localStorage.setItem(`studyArena:nickname:${code}:${user.uid}`, nickname);
-  await setupPresence(code, user.uid);
+  localStorage.setItem(`qlashh:nickname:${code}:${playerId}`, nickname);
+  await setupPresence(code, playerId);
   return meta;
 }
 
-export async function setupPresence(code, uid) {
+export async function setupPresence(code, playerId) {
   if (presenceUnsubscribe) presenceUnsubscribe();
   const connectedRef = ref(db, ".info/connected");
-  const playerOnlineRef = ref(db, `rooms/${code}/players/${uid}/online`);
+  const playerOnlineRef = ref(db, `rooms/${code}/players/${playerId}/online`);
 
   presenceUnsubscribe = onValue(connectedRef, async (snap) => {
     if (snap.val() !== true) return;
@@ -116,16 +115,15 @@ export function clearPresenceListener() {
   presenceUnsubscribe = null;
 }
 
-export async function submitQuestion(code, payload) {
-  const user = auth.currentUser;
-  if (!user) throw new Error("Você não está autenticado.");
+export async function submitQuestion(code, playerId, payload) {
+  if (!playerId) throw new Error("Você não está identificado nesta sala.");
 
   const qRef = push(ref(db, `rooms/${code}/questions`));
   const questionId = qRef.key;
   const now = await getServerNow();
 
   const publicQuestion = {
-    authorUid: user.uid,
+    authorUid: playerId,
     authorNickname: payload.authorNickname,
     type: payload.type,
     text: payload.text,
@@ -140,7 +138,7 @@ export async function submitQuestion(code, payload) {
   writes[`rooms/${code}/questions/${questionId}`] = publicQuestion;
   if (payload.type === "multiple") {
     writes[`roomSecrets/${code}/keys/${questionId}`] = {
-      authorUid: user.uid,
+      authorUid: playerId,
       correctIndex: payload.correctIndex
     };
   }
@@ -194,10 +192,9 @@ export async function finalizeCreationPhase(code) {
   });
 }
 
-export async function submitAnswer(code, questionId, value) {
-  const user = auth.currentUser;
-  if (!user) throw new Error("Sessão indisponível.");
-  await set(ref(db, `rooms/${code}/responses/${questionId}/${user.uid}`), {
+export async function submitAnswer(code, questionId, playerId, value) {
+  if (!playerId) throw new Error("Sessão indisponível.");
+  await set(ref(db, `rooms/${code}/responses/${questionId}/${playerId}`), {
     value,
     submittedAt: serverTimestamp()
   });
@@ -239,10 +236,9 @@ export async function finishAnswerPhase(code) {
   });
 }
 
-export async function toggleVote(code, questionId, targetUid, active) {
-  const user = auth.currentUser;
-  if (!user) throw new Error("Sessão indisponível.");
-  const voteRef = ref(db, `rooms/${code}/votes/${questionId}/${targetUid}/${user.uid}`);
+export async function toggleVote(code, questionId, playerId, targetUid, active) {
+  if (!playerId) throw new Error("Sessão indisponível.");
+  const voteRef = ref(db, `rooms/${code}/votes/${questionId}/${targetUid}/${playerId}`);
   if (active) await set(voteRef, true);
   else await set(voteRef, null);
 }
@@ -331,8 +327,8 @@ export function listenResponses(code, questionId, callback) {
 export async function getQuestion(code, qid) {
   return (await get(ref(db, `rooms/${code}/questions/${qid}`))).val();
 }
-export async function getMyResponse(code, qid, uid) {
-  return (await get(ref(db, `rooms/${code}/responses/${qid}/${uid}`))).val();
+export async function getMyResponse(code, qid, playerId) {
+  return (await get(ref(db, `rooms/${code}/responses/${qid}/${playerId}`))).val();
 }
 export async function getAnswerKey(code, qid) {
   return (await get(ref(db, `roomSecrets/${code}/keys/${qid}`))).val();

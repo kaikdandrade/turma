@@ -1,8 +1,20 @@
-# Study Arena — Firebase Edition
+# QLashh — Firebase Edition
 
 Projeto de gincana de estudos multiplayer feito somente com **HTML + CSS + JavaScript + Firebase Authentication + Firebase Realtime Database**.
 
 Não existe servidor Node.js do projeto. O Firebase funciona como backend gerenciado.
+
+## O que mudou nesta versão
+
+- Nome do projeto atualizado para **QLashh**.
+- Interface sem emojis.
+- O botão **Copiar código** agora copia somente o código da sala.
+- Foi adicionado um botão separado para **Copiar link**.
+- O fluxo de entrada em sala não depende mais de **Anonymous Auth**, então o erro `auth/admin-restricted-operation` deixa de acontecer para convidados.
+- Apenas quem cria a sala precisa estar logado com **Google**.
+- Quem entra na sala pode:
+  - usar só um apelido;
+  - ou entrar com Google e ainda assim escolher um apelido para a sala.
 
 ## Regras principais implementadas
 
@@ -11,7 +23,6 @@ Não existe servidor Node.js do projeto. O Firebase funciona como backend gerenc
   - como convidado, digitando apenas um apelido;
   - com Google, também escolhendo obrigatoriamente um apelido para a sala.
 - O único login visível é Google.
-- Convidados usam **Firebase Anonymous Auth internamente** para que as regras do banco consigam identificar cada navegador por UID sem deixar o banco público.
 - Sala configurável de **2 a 10 jogadores**.
 - Tempo configurável para criação de questões: 15–300 segundos.
 - Tempo configurável por questão: 5–180 segundos.
@@ -45,9 +56,8 @@ No Firebase Console:
 Ative:
 
 - **Google** — é o único login mostrado ao usuário.
-- **Anonymous** — usado somente de forma técnica para convidados que entram com apelido.
 
-Não é necessário ativar e-mail/senha, Facebook, GitHub etc.
+Não é necessário ativar **Anonymous**, porque convidados entram apenas com apelido.
 
 ## 3. Criar o Realtime Database
 
@@ -56,19 +66,6 @@ No Firebase Console:
 **Realtime Database > Create Database**
 
 Crie o banco e depois copie o conteúdo de `database.rules.json` para a aba **Rules**.
-
-Não use regras públicas como:
-
-```json
-{
-  "rules": {
-    ".read": true,
-    ".write": true
-  }
-}
-```
-
-O projeto já inclui regras que exigem autenticação e limitam várias operações por UID/dono da sala.
 
 ## 4. Domínios autorizados do Google
 
@@ -86,22 +83,12 @@ Como o projeto usa JavaScript Modules e Google Login, ele deve ser servido por H
 
 Você pode hospedar no Firebase Hosting, GitHub Pages ou usar qualquer servidor estático local durante o desenvolvimento.
 
-### Firebase Hosting
-
-Se você já possui Firebase CLI:
-
-```bash
-firebase login
-firebase use SEU_PROJECT_ID
-firebase deploy --only hosting,database
-```
-
-O projeto em si continua sem Node.js no backend. A CLI serve apenas para publicar os arquivos e as regras.
-
 ## Estrutura
 
 ```text
-study_arena_firebase/
+qlashh/
+├── assets/
+│   └── qlashh-logo.svg
 ├── index.html
 ├── database.rules.json
 ├── firebase.json
@@ -121,4 +108,4 @@ study_arena_firebase/
 
 Como não existe backend próprio/Cloud Functions, o **dono da sala funciona como orquestrador** de algumas etapas: embaralhamento, correção, pontuação e avanço de rodadas. As respostas corretas ficam em `roomSecrets`, separadas dos dados públicos e protegidas por Security Rules durante a fase de resposta.
 
-Isso é adequado para uma gincana colaborativa entre estudantes, mas não deve ser tratado como um sistema antifraude de competição com prêmio ou valor financeiro. Para esse nível de segurança, a correção e a pontuação deveriam acontecer em ambiente confiável, como Cloud Functions ou servidor próprio.
+Isso é adequado para uma gincana colaborativa entre estudantes, mas não deve ser tratado como um sistema antifraude de competição com prêmio ou valor financeiro.
