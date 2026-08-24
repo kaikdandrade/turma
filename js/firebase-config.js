@@ -1,9 +1,9 @@
 export const firebaseConfig = {
-  apiKey: "COLE_AQUI_SUA_API_KEY",
-  authDomain: "SEU_PROJETO.firebaseapp.com",
-  databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
-  projectId: "SEU_PROJETO",
-  storageBucket: "SEU_PROJETO.firebasestorage.app",
-  messagingSenderId: "000000000000",
-  appId: "COLE_AQUI_SEU_APP_ID"
+  apiKey: "AIzaSyChSJ2TlqpRmDMVdAMesMi6Qw1LMVrw8p4",
+  authDomain: "qlashh.firebaseapp.com",
+  projectId: "qlashh",
+  storageBucket: "qlashh.firebasestorage.app",
+  messagingSenderId: "1090095271815",
+  appId: "1:1090095271815:web:e1119731e1572e880d4d22",
+  measurementId: "G-XEDMPEKNY8"
 };

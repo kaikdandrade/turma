@@ -175,18 +175,27 @@ function scoringLabel(meta = state.meta) {
   return meta?.scoringEnabled ? "Ativa" : "Desativada";
 }
 
+function googleButtonMarkup(id, label = "Entrar com Google") {
+  return `<button id="${id}" class="google-button" type="button"><img class="google-g" src="./assets/google-g-logo.png" alt=""><span>${label}</span></button>`;
+}
+
+async function handleGoogleLogin() {
+  try {
+    await loginWithGoogle();
+    toast("Login realizado com sucesso.", "success");
+  } catch (error) {
+    const message = error?.code === "auth/popup-closed-by-user" ? "Login cancelado." : (error.message || "Não foi possível entrar com Google.");
+    toast(message, "error");
+  }
+}
+
 function renderAuth() {
   const user = state.user;
-  if (!user || !isGoogleUser(user)) {
-    authArea.innerHTML = `<button id="googleLoginTop" class="btn btn-google" type="button">Entrar com Google</button>`;
-    $("#googleLoginTop")?.addEventListener("click", async () => {
-      try {
-        await loginWithGoogle();
-        toast("Login realizado com sucesso.", "success");
-      } catch (error) {
-        toast(error.message || "Não foi possível entrar com Google.", "error");
-      }
-    });
+  const googleConnected = isGoogleUser(user);
+
+  if (!googleConnected) {
+    authArea.innerHTML = googleButtonMarkup("googleLoginTop");
+    $("#googleLoginTop")?.addEventListener("click", handleGoogleLogin);
   } else {
     authArea.innerHTML = `
       <div class="auth-profile">
@@ -198,18 +207,44 @@ function renderAuth() {
       </div>
       <button id="logoutTop" class="btn btn-secondary btn-small" type="button">Sair</button>`;
     $("#logoutTop")?.addEventListener("click", async () => {
+      if (state.roomCode) {
+        toast("Volte para a arena antes de sair da conta Google.", "error");
+        return;
+      }
       await signOut(auth);
       toast("Sessão Google encerrada.");
     });
   }
 
-  const joinHint = isGoogleUser(user)
-    ? "Você pode entrar com Google, mas o apelido da sala continua obrigatório."
-    : "Você pode entrar apenas com o apelido. O Google é opcional para entrar.";
-  $("#joinIdentityHint").textContent = joinHint;
-  $("#createIdentityHint").textContent = isGoogleUser(user)
-    ? "Você já está apto a criar uma sala."
-    : "Para criar uma sala, faça login com Google.";
+  const prompt = $("#authPromptArea");
+  if (prompt) {
+    if (googleConnected) {
+      prompt.innerHTML = `
+        <div class="auth-prompt-copy">
+          <strong>Conta Google conectada</strong>
+          <span>Você pode criar salas. O apelido continua sendo escolhido separadamente.</span>
+        </div>
+        <span class="status-chip green">Conectado</span>`;
+    } else {
+      prompt.innerHTML = `
+        <div class="auth-prompt-copy">
+          <strong>Quer criar uma sala?</strong>
+          <span>O Google é obrigatório apenas para quem cria. Para entrar em uma sala, basta apelido e código.</span>
+        </div>
+        ${googleButtonMarkup("googleLoginPrompt")}`;
+      $("#googleLoginPrompt")?.addEventListener("click", handleGoogleLogin);
+    }
+  }
+
+  $("#joinIdentityHint").textContent = googleConnected
+    ? "Sua conta Google está conectada; o apelido da sala continua obrigatório."
+    : "Para entrar não é necessário fazer login com Google.";
+  $("#createIdentityHint").textContent = googleConnected
+    ? "Conta Google conectada. Agora escolha o nome da sala e seu apelido."
+    : "Faça login com Google no botão acima para liberar a criação de sala.";
+
+  const createButton = $("#createRoomButton");
+  if (createButton) createButton.disabled = !googleConnected;
 }
 
 function bindHomeTabs() {
@@ -275,14 +310,18 @@ function setupRoomListeners(code) {
     state.meta = meta;
     $("#roomCodeLabel").textContent = code;
     $("#roomNameLabel").textContent = meta?.roomName || "Sala";
+    const settingsButton = $("#openSettingsButton");
+    if (settingsButton) settingsButton.hidden = !(isOwner() && meta?.phase === "lobby");
     renderPhaseHeader();
-    await renderPhase();
+    await renderPhase(meta?.phase === "lobby");
   }));
 
   state.unsubs.push(listenPlayers(code, (players) => {
     state.players = players;
     renderPlayerList();
-    renderPhase(true);
+    if (state.meta?.phase === "lobby") renderPhase(true);
+    else if (state.meta?.phase === "voting") renderVotingLive();
+    else if (state.meta?.phase === "finished") renderPhase(true);
   }));
 
   state.unsubs.push(listenScores(code, (scores) => {
@@ -343,11 +382,12 @@ function renderPhaseHeader() {
     finished: ["Partida encerrada", "Resultado final"]
   };
   const [small, title] = labels[state.meta.phase] || ["Qlash", "Sala"];
+  const showTimer = (state.meta.phase === "creating" && state.meta.useCreationTimer !== false) || (state.meta.phase === "answering" && state.meta.useAnswerTimer !== false);
   phaseHeader.innerHTML = `
     <div class="phase-title"><small>${small}</small><strong>${escapeHtml(state.meta.roomName || "Sala")} · ${title}</strong></div>
-    ${["creating", "answering"].includes(state.meta.phase) ? '<div id="phaseTimer" class="timer">00:00</div>' : ""}
+    ${showTimer ? '<div id="phaseTimer" class="timer">00:00</div>' : ""}
   `;
-  if (["creating", "answering"].includes(state.meta.phase)) startTimer();
+  if (showTimer) startTimer();
   else stopTimer();
 }
 
@@ -412,18 +452,17 @@ function renderLobby() {
     <div class="center-state">
       <div class="center-state-inner">
         <div class="big-icon-brand">Q</div>
-        <h2>${isOwner() ? "Sua sala está pronta" : "Você entrou na sala"}</h2>
-        <p>Compartilhe o código <strong>${state.roomCode}</strong> ou o link da sala. A partida começa com pelo menos 2 jogadores online.</p>
+        <h2>${isOwner() ? "Sala pronta para começar" : "Você entrou na sala"}</h2>
+        <p>${isOwner() ? "Revise as configurações pelo botão no topo e inicie quando houver pelo menos 2 jogadores online." : "Aguarde o dono da sala iniciar a fase de criação de questões."}</p>
         <div class="settings-summary">
-          <div class="summary-item"><span>Nome</span><strong>${escapeHtml(state.meta.roomName)}</strong></div>
-          <div class="summary-item"><span>Modo de questões</span><strong>${questionModeLabel()}</strong></div>
-          <div class="summary-item"><span>Resposta por questão</span><strong>${state.meta.answerSeconds}s</strong></div>
+          <div class="summary-item"><span>Criação</span><strong>${state.meta.useCreationTimer !== false ? `${state.meta.creationSeconds}s` : "Sem limite"}</strong></div>
+          <div class="summary-item"><span>Resposta</span><strong>${state.meta.useAnswerTimer !== false ? `${state.meta.answerSeconds}s` : "Sem limite"}</strong></div>
+          <div class="summary-item"><span>Questões</span><strong>${questionModeLabel()}</strong></div>
           <div class="summary-item"><span>Pontuação</span><strong>${scoringLabel()}</strong></div>
         </div>
         <div class="owner-actions">
-          ${isOwner() ? `<button id="startGameButton" class="btn btn-primary" ${online < 2 ? "disabled" : ""}>Iniciar criação de questões</button>` : '<span class="status-chip green">Aguardando o dono iniciar</span>'}
+          ${isOwner() ? `<button id="startGameButton" class="btn btn-primary btn-large" ${online < 2 ? "disabled" : ""}>Iniciar partida</button>` : '<span class="status-chip green">Aguardando o dono iniciar</span>'}
         </div>
-        ${isOwner() ? renderSettingsPanel() : `<div class="room-settings-card"><h3>Configurações da sala</h3><p class="helper">Somente o dono da sala pode alterar as configurações no lobby.</p></div>`}
       </div>
     </div>`;
 
@@ -432,49 +471,51 @@ function renderLobby() {
     try { await startCreationPhase(state.roomCode); }
     catch (error) { toast(error.message, "error"); setBusy(event.currentTarget, false); }
   });
-
-  if (isOwner()) bindSettingsForm();
 }
 
-function renderSettingsPanel() {
-  return `
-    <div class="room-settings-card">
-      <h3>Configurações da sala</h3>
-      <form id="settingsForm" class="form-stack">
-        <label>
-          <span>Nome da sala</span>
-          <input id="settingsRoomName" maxlength="40" value="${escapeHtml(state.meta.roomName || "")}" required>
-        </label>
-        <div class="form-grid two">
-          <label>
-            <span>Máximo de jogadores</span>
-            <input id="settingsMaxPlayers" type="number" min="2" max="10" value="${state.meta.maxPlayers ?? 10}" required>
-          </label>
-          <label>
-            <span>Tempo para criar questões</span>
-            <div class="input-suffix">
-              <input id="settingsCreationSeconds" type="number" min="15" max="300" step="5" value="${state.meta.creationSeconds ?? 60}" required>
-              <span>s</span>
-            </div>
-          </label>
-        </div>
-        <label>
-          <span>Tempo para responder cada questão</span>
-          <div class="input-suffix">
-            <input id="settingsAnswerSeconds" type="number" min="5" max="180" step="5" value="${state.meta.answerSeconds ?? 30}" required>
-            <span>s</span>
-          </div>
-        </label>
-        <div class="checkbox-row"><input id="allowMultiple" type="checkbox" ${state.meta.allowMultiple ? "checked" : ""}><label for="allowMultiple">Permitir múltipla escolha</label></div>
-        <div class="checkbox-row"><input id="allowDiscursive" type="checkbox" ${state.meta.allowDiscursive ? "checked" : ""}><label for="allowDiscursive">Permitir discursiva</label></div>
-        <div class="checkbox-row"><input id="scoringEnabled" type="checkbox" ${state.meta.scoringEnabled ? "checked" : ""}><label for="scoringEnabled">Usar pontuação</label></div>
-        <div class="inline-helper">Se a pontuação estiver desligada, a ordem de jogadores deixa de refletir desempenho e passa a seguir o estado atual da sala.</div>
-        <button class="btn btn-primary" type="submit">Salvar configurações</button>
-      </form>
-    </div>`;
+function populateSettingsDialog() {
+  if (!state.meta) return;
+  $("#settingsRoomName").value = state.meta.roomName || "";
+  $("#settingsMaxPlayers").value = state.meta.maxPlayers ?? 10;
+  $("#useCreationTimer").checked = state.meta.useCreationTimer !== false;
+  $("#settingsCreationSeconds").value = state.meta.creationSeconds ?? 60;
+  $("#useAnswerTimer").checked = state.meta.useAnswerTimer !== false;
+  $("#settingsAnswerSeconds").value = state.meta.answerSeconds ?? 30;
+  $("#allowMultiple").checked = Boolean(state.meta.allowMultiple);
+  $("#allowDiscursive").checked = Boolean(state.meta.allowDiscursive);
+  $("#scoringEnabled").checked = Boolean(state.meta.scoringEnabled);
+  syncTimerFields();
 }
 
-function bindSettingsForm() {
+function syncTimerFields() {
+  const creationInput = $("#settingsCreationSeconds");
+  const answerInput = $("#settingsAnswerSeconds");
+  if (creationInput) creationInput.disabled = !$("#useCreationTimer").checked;
+  if (answerInput) answerInput.disabled = !$("#useAnswerTimer").checked;
+}
+
+function openSettingsDialog() {
+  if (!isOwner() || state.meta?.phase !== "lobby") return;
+  populateSettingsDialog();
+  const dialog = $("#settingsDialog");
+  if (dialog && !dialog.open) dialog.showModal();
+}
+
+function closeSettingsDialog() {
+  const dialog = $("#settingsDialog");
+  if (dialog?.open) dialog.close();
+}
+
+function bindSettingsDialog() {
+  $("#openSettingsButton")?.addEventListener("click", openSettingsDialog);
+  $("#closeSettingsButton")?.addEventListener("click", closeSettingsDialog);
+  $("#cancelSettingsButton")?.addEventListener("click", closeSettingsDialog);
+  $("#settingsDialog")?.addEventListener("click", (event) => {
+    if (event.target === event.currentTarget) closeSettingsDialog();
+  });
+  $("#useCreationTimer")?.addEventListener("change", syncTimerFields);
+  $("#useAnswerTimer")?.addEventListener("change", syncTimerFields);
+
   $("#settingsForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const allowMultiple = $("#allowMultiple").checked;
@@ -484,7 +525,9 @@ function bindSettingsForm() {
     const patch = {
       roomName: cleanRoomName($("#settingsRoomName").value),
       maxPlayers: clampNumber($("#settingsMaxPlayers").value, 2, 10, 10),
+      useCreationTimer: $("#useCreationTimer").checked,
       creationSeconds: clampNumber($("#settingsCreationSeconds").value, 15, 300, 60),
+      useAnswerTimer: $("#useAnswerTimer").checked,
       answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 180, 30),
       allowMultiple,
       allowDiscursive,
@@ -497,9 +540,11 @@ function bindSettingsForm() {
     setBusy(button, true, "Salvando...");
     try {
       await updateRoomSettings(state.roomCode, patch);
+      closeSettingsDialog();
       toast("Configurações atualizadas.", "success");
     } catch (error) {
       toast(error.message || "Não foi possível salvar as configurações.", "error");
+    } finally {
       setBusy(button, false);
     }
   });
@@ -529,8 +574,9 @@ function renderCreating() {
       </div>
       <aside class="creator-side">
         <div class="creator-stat"><span>Questões que você criou</span><strong id="myQuestionCount">0</strong></div>
-        <div class="creator-stat"><span>Modo liberado</span><strong style="font-size:1.2rem">${escapeHtml(questionModeLabel())}</strong></div>
-        <div>
+        <div class="creator-stat"><span>Modo liberado</span><strong style="font-size:1.05rem">${escapeHtml(questionModeLabel())}</strong></div>
+        ${isOwner() && state.meta.useCreationTimer === false ? '<button id="finishCreationManuallyButton" class="btn btn-primary btn-block btn-small" type="button">Encerrar criação</button>' : ""}
+        <div style="margin-top:12px">
           <div class="sidebar-title"><span>Questões registradas</span></div>
           <div id="creationFeed" class="creation-feed"></div>
         </div>
@@ -538,6 +584,11 @@ function renderCreating() {
     </div>`;
   setupQuestionEditor();
   renderCreationFeed();
+  $("#finishCreationManuallyButton")?.addEventListener("click", async (event) => {
+    setBusy(event.currentTarget, true, "Encerrando...");
+    try { await finalizeCreationPhase(state.roomCode); }
+    catch (error) { toast(error.message || "Não foi possível encerrar a criação.", "error"); setBusy(event.currentTarget, false); }
+  });
 }
 
 function setupQuestionEditor() {
@@ -668,8 +719,13 @@ function renderAnswerArea() {
   const question = state.currentQuestion;
   if (!area || !question) return;
 
+  const manualOwnerControl = isOwner() && state.meta.useAnswerTimer === false
+    ? '<div class="answer-footer"><button id="finishAnswerManuallyButton" class="btn btn-secondary" type="button">Encerrar respostas</button></div>'
+    : "";
+
   if (state.currentResponse) {
-    area.innerHTML = `<div class="submitted-state">Resposta enviada. Aguarde os outros jogadores.</div>`;
+    area.innerHTML = `<div class="submitted-state">Resposta enviada. Aguarde os outros jogadores.</div>${manualOwnerControl}`;
+    bindManualAnswerFinish();
     return;
   }
 
@@ -681,7 +737,8 @@ function renderAnswerArea() {
             <span class="answer-letter">${LETTERS[index]}</span><span>${escapeHtml(option)}</span>
           </button>`).join("")}
       </div>
-      <div class="answer-footer"><button id="submitMultipleButton" class="btn btn-primary" ${state.selectedOption === null ? "disabled" : ""}>Confirmar resposta</button></div>`;
+      <div class="answer-footer"><button id="submitMultipleButton" class="btn btn-primary" ${state.selectedOption === null ? "disabled" : ""}>Confirmar resposta</button></div>
+      ${manualOwnerControl}`;
 
     $$('[data-answer-index]').forEach((button) => button.addEventListener("click", () => {
       state.selectedOption = Number(button.dataset.answerIndex);
@@ -701,7 +758,8 @@ function renderAnswerArea() {
   } else {
     area.innerHTML = `
       <label><span>Sua resposta</span><textarea id="discursiveAnswer" maxlength="1200" placeholder="Escreva sua resposta..."></textarea></label>
-      <div class="answer-footer"><button id="submitDiscursiveButton" class="btn btn-primary">Enviar resposta</button></div>`;
+      <div class="answer-footer"><button id="submitDiscursiveButton" class="btn btn-primary">Enviar resposta</button></div>
+      ${manualOwnerControl}`;
     $("#submitDiscursiveButton").addEventListener("click", async (event) => {
       const value = $("#discursiveAnswer").value.trim();
       if (!value) return toast("Digite sua resposta antes de enviar.", "error");
@@ -716,6 +774,15 @@ function renderAnswerArea() {
       }
     });
   }
+  bindManualAnswerFinish();
+}
+
+function bindManualAnswerFinish() {
+  $("#finishAnswerManuallyButton")?.addEventListener("click", async (event) => {
+    setBusy(event.currentTarget, true, "Encerrando...");
+    try { await finishAnswerPhase(state.roomCode); }
+    catch (error) { toast(error.message || "Não foi possível encerrar as respostas.", "error"); setBusy(event.currentTarget, false); }
+  });
 }
 
 async function renderVoting() {
@@ -938,6 +1005,7 @@ $("#copyRoomLinkButton").addEventListener("click", async (event) => {
 });
 
 bindHomeTabs();
+bindSettingsDialog();
 
 onAuthStateChanged(auth, async (user) => {
   state.user = user;

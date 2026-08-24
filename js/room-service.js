@@ -47,7 +47,9 @@ export async function createRoom({ roomName, nickname }) {
     ownerNickname: nickname,
     phase: "lobby",
     maxPlayers: 10,
+    useCreationTimer: true,
     creationSeconds: 60,
+    useAnswerTimer: true,
     answerSeconds: 30,
     allowMultiple: true,
     allowDiscursive: true,
@@ -176,7 +178,7 @@ export async function startCreationPhase(code) {
 
   await update(ref(db, `rooms/${code}/meta`), {
     phase: "creating",
-    phaseEndsAt: now + Number(meta.creationSeconds) * 1000,
+    phaseEndsAt: meta.useCreationTimer !== false ? now + Number(meta.creationSeconds) * 1000 : 0,
     currentIndex: -1,
     currentQuestionId: "",
     updatedAt: now
@@ -209,7 +211,7 @@ export async function finalizeCreationPhase(code) {
     phase: "answering",
     currentIndex: 0,
     currentQuestionId: order[0],
-    phaseEndsAt: now + Number(meta.answerSeconds) * 1000,
+    phaseEndsAt: meta.useAnswerTimer !== false ? now + Number(meta.answerSeconds) * 1000 : 0,
     updatedAt: now
   });
 }
@@ -328,7 +330,7 @@ export async function goToNextQuestion(code) {
     phase: "answering",
     currentIndex: nextIndex,
     currentQuestionId: order[nextIndex],
-    phaseEndsAt: now + Number(meta.answerSeconds) * 1000,
+    phaseEndsAt: meta.useAnswerTimer !== false ? now + Number(meta.answerSeconds) * 1000 : 0,
     updatedAt: now
   });
 }

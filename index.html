@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0e4cff">
+  <meta name="theme-color" content="#075BFF">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Qlashh</title>
+  <title>Qlash — Estude em equipe, jogue para aprender</title>
+  <meta name="description" content="Qlash é uma gincana de estudos multiplayer para criar, responder e discutir questões em tempo real.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
@@ -15,110 +16,104 @@
   <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body class="landing-body">
-  <div class="ambient ambient-a"></div>
-  <div class="ambient ambient-b"></div>
-  <div class="ambient ambient-c"></div>
+  <div class="bg-orb bg-orb-one"></div>
+  <div class="bg-orb bg-orb-two"></div>
 
-  <header class="site-header">
-    <div class="shell nav-row">
-      <a class="brand-lockup" href="./index.html" aria-label="Qlash">
-        <img src="./assets/qlash-logo.png" alt="Qlash" class="brand-logo-full">
+  <header class="site-header landing-header">
+    <div class="shell header-row">
+      <a class="brand-link" href="./index.html" aria-label="Qlash - início">
+        <img class="brand-wordmark" src="./assets/qlash-logo.png" alt="Qlash">
       </a>
-      <nav class="landing-nav">
+      <nav class="landing-nav" aria-label="Navegação principal">
         <a href="#como-funciona">Como funciona</a>
-        <a href="#recursos">Recursos</a>
-        <a href="./arena.html" class="btn btn-primary">Ir para a arena</a>
+        <a href="#proposta">A proposta</a>
+        <a class="btn btn-primary btn-compact" href="./arena.html">Abrir arena</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <section class="hero-section shell">
-      <div class="hero-copy hero-copy-wide">
-        <span class="section-tag">ESTUDO COM ENERGIA E LEVEZA</span>
-        <h1>Qlash transforma estudo em desafio colaborativo.</h1>
+    <section class="landing-hero shell">
+      <div class="landing-hero-copy">
+        <span class="eyebrow">ESTUDO MULTIPLAYER</span>
+        <h1>Uma sala de estudos que funciona como uma gincana.</h1>
         <p>
-          Monte uma sala, chame sua turma, escrevam perguntas, respondam em tempo real e discutam as respostas.
-          O Qlash foi pensado para manter o estudo mais vivo, mais claro e mais envolvente por mais tempo.
+          No Qlash, a turma cria as próprias perguntas, responde em tempo real e discute as questões discursivas em conjunto.
+          Menos cara de prova. Mais participação, revisão e aprendizado ativo.
         </p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="./arena.html">Começar agora</a>
-          <a class="btn btn-secondary" href="#como-funciona">Ver funcionamento</a>
+          <a class="btn btn-primary btn-large" href="./arena.html">Criar ou entrar em uma sala</a>
+          <a class="text-link" href="#como-funciona">Entender a dinâmica</a>
         </div>
-        <div class="hero-pills">
-          <span>Multiplayer em tempo real</span>
-          <span>Perguntas discursivas e objetivas</span>
-          <span>Design leve e confiante</span>
+        <div class="hero-proof">
+          <span>2 a 10 jogadores</span>
+          <span>Múltipla escolha ou discursiva</span>
+          <span>Configuração por sala</span>
         </div>
       </div>
-      <div class="hero-visual">
-        <img src="./assets/qlash-logo.png" alt="Logo Qlash" class="hero-logo">
-        <img src="./assets/qlash-mascot.png" alt="Mascote Qlash" class="hero-mascot">
+
+      <div class="landing-hero-visual" aria-hidden="true">
+        <div class="mascot-stage">
+          <div class="stage-ring stage-ring-one"></div>
+          <div class="stage-ring stage-ring-two"></div>
+          <img src="./assets/qlash-mascot.png" alt="" class="hero-mascot-clean">
+          <div class="floating-note floating-note-a">Crie</div>
+          <div class="floating-note floating-note-b">Responda</div>
+          <div class="floating-note floating-note-c">Discuta</div>
+        </div>
       </div>
     </section>
 
-    <section id="como-funciona" class="info-section shell">
-      <div class="section-heading-center">
-        <span class="section-tag">COMO FUNCIONA</span>
-        <h2>Uma dinâmica simples e boa para estudar em grupo.</h2>
+    <section id="como-funciona" class="landing-section shell">
+      <div class="section-intro">
+        <span class="eyebrow">COMO FUNCIONA</span>
+        <h2>Do convite à revisão em três etapas.</h2>
+        <p>O fluxo foi pensado para começar rápido e deixar as decisões mais detalhadas dentro da própria sala.</p>
       </div>
-      <div class="feature-grid large-grid">
-        <article class="feature-card">
-          <h3>1. Crie a sala</h3>
-          <p>Entre com Google, dê um nome para a sala e defina seu apelido.</p>
+
+      <div class="steps-grid">
+        <article class="step-card">
+          <span class="step-number">01</span>
+          <h3>Abra uma sala</h3>
+          <p>O criador entra com Google, escolhe o nome da sala e o apelido que vai usar na partida.</p>
         </article>
-        <article class="feature-card">
-          <h3>2. Convide a turma</h3>
-          <p>Compartilhe o código ou o link da sala. Cada participante entra apenas com apelido.</p>
+        <article class="step-card">
+          <span class="step-number">02</span>
+          <h3>Configure o jogo</h3>
+          <p>No lobby, o dono decide tempos, tipos de questão, limite de jogadores e se haverá pontuação.</p>
         </article>
-        <article class="feature-card">
-          <h3>3. Ajuste as regras</h3>
-          <p>Dentro da sala, o dono configura tempo, tipos de questões e se a partida terá pontuação.</p>
-        </article>
-        <article class="feature-card">
-          <h3>4. Criem perguntas</h3>
-          <p>Todos escrevem o máximo de questões possível durante a fase de criação.</p>
-        </article>
-        <article class="feature-card">
-          <h3>5. Respondam e debatam</h3>
-          <p>As perguntas circulam pela sala e as discursivas podem ser discutidas e contestadas.</p>
-        </article>
-        <article class="feature-card">
-          <h3>6. Aprendam jogando</h3>
-          <p>Os jogadores são ordenados pelos pontos da partida e a sala inteira aprende junto.</p>
+        <article class="step-card">
+          <span class="step-number">03</span>
+          <h3>Crie, responda e discuta</h3>
+          <p>A turma produz as perguntas, responde em sequência e vota contra respostas discursivas consideradas incorretas.</p>
         </article>
       </div>
     </section>
 
-    <section id="recursos" class="info-section shell">
-      <div class="split-section">
-        <div>
-          <span class="section-tag">RECURSOS</span>
-          <h2>Projetado com a identidade do Qlash.</h2>
+    <section id="proposta" class="landing-section shell">
+      <div class="concept-panel">
+        <div class="concept-copy">
+          <span class="eyebrow">A PROPOSTA DO QLASH</span>
+          <h2>Visual leve para manter o foco por mais tempo.</h2>
           <p>
-            A paleta usa tons de azul e ciano para transmitir confiança, foco e leveza, com amarelo como cor de energia.
-            O visual é mais animado, com brilhos suaves, profundidade e microinterações, para deixar o ambiente agradável
-            e mais estimulante durante sessões de estudo mais longas.
+            A interface usa azul e ciano como base para transmitir confiança e clareza, enquanto o amarelo aparece só nos pontos de ação.
+            O resultado é mais vivo que uma plataforma escolar tradicional, sem transformar a tela em excesso de estímulo.
           </p>
         </div>
-        <div class="resource-list">
-          <div class="resource-item"><strong>Sala com nome</strong><span>Organize por matéria, turma ou revisão.</span></div>
-          <div class="resource-item"><strong>Configuração interna</strong><span>As regras ficam dentro da sala, não na criação.</span></div>
-          <div class="resource-item"><strong>Modo objetivo e discursivo</strong><span>Você decide o que a sala pode usar.</span></div>
-          <div class="resource-item"><strong>Lista de jogadores</strong><span>Ordenada pelos pontos da rodada, sem ranking separado.</span></div>
+        <div class="concept-list">
+          <div class="concept-item"><strong>Menos distração</strong><span>Uma imagem principal por contexto e mais espaço para conteúdo.</span></div>
+          <div class="concept-item"><strong>Mais hierarquia</strong><span>Botões importantes, formulários e estados da partida ficam visualmente óbvios.</span></div>
+          <div class="concept-item"><strong>Movimento sutil</strong><span>Animações curtas ajudam a dar vida sem cansar durante sessões longas.</span></div>
         </div>
       </div>
     </section>
 
-    <section class="cta-section shell">
-      <div class="cta-card">
-        <div>
-          <span class="section-tag">PRONTO PARA USAR</span>
-          <h2>Abra a arena e comece sua gincana.</h2>
-          <p>Crie a sala, compartilhe e transforme revisão em estudo ativo.</p>
-        </div>
-        <a class="btn btn-primary btn-large" href="./arena.html">Abrir arena</a>
+    <section class="landing-cta shell">
+      <div>
+        <span class="eyebrow">COMECE AGORA</span>
+        <h2>Entre na arena e monte sua primeira gincana.</h2>
       </div>
+      <a class="btn btn-primary btn-large" href="./arena.html">Abrir Qlash Arena</a>
     </section>
   </main>
 </body>
