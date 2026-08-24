@@ -22,6 +22,7 @@ import {
   ownerAddQuestion,
   ownerRemoveQuestion,
   startGame,
+  completeGameStart,
   getCurrentPlayerQuestion,
   submitCurrentAnswer,
   setQuestionFeedback,
@@ -63,12 +64,18 @@ const state = {
   unsubs: [],
   questionTimer: null,
   pdfTimer: null,
+  countdownTimer: null,
+  countdownLastValue: null,
+  pdfAnswerIndex: 0,
+  pdfDraftAnswers: [],
+  pdfSource: "",
   current: null,
   settingsOptions: ["", "", "", ""],
   settingsCorrect: 0,
   settingsPoints: 100,
   settingsQuestionType: "multiple",
-  authReady: false
+  authReady: false,
+  serverOffset: 0
 };
 
 const homeView = $("#homeView");
@@ -79,6 +86,51 @@ const playerList = $("#playerList");
 const authArea = $("#authArea");
 const lobbyContentPanel = $("#lobbyContentPanel");
 const settingsDialog = $("#settingsDialog");
+
+let audioContext = null;
+function ensureAudioContext() {
+  if (!audioContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioContext = new AudioContextClass();
+  }
+  if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
+  return audioContext;
+}
+function playTone(frequency, duration = 0.08, volume = 0.035, type = "sine") {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state === "closed") return;
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
+  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  oscillator.start();
+  oscillator.stop(ctx.currentTime + duration + 0.02);
+}
+function playClickSound() {
+  playTone(620, 0.045, 0.018, "triangle");
+}
+function playCountdownSound(value) {
+  if (value === 0) {
+    playTone(880, 0.18, 0.05, "sine");
+    setTimeout(() => playTone(1175, 0.16, 0.04, "sine"), 110);
+  } else {
+    playTone(520, 0.09, 0.035, "sine");
+  }
+}
+function bindInterfaceSounds() {
+  document.addEventListener("pointerdown", (event) => {
+    ensureAudioContext();
+    const target = event.target.closest('button, a.btn, .tab, .radio-card, .switch-card, [role="button"]');
+    if (!target || target.disabled || target.getAttribute("aria-disabled") === "true") return;
+    playClickSound();
+  }, { passive: true });
+}
 
 
 function disableInputAutocomplete() {
@@ -210,6 +262,18 @@ function activateJoinTab() {
   $("#joinPanel").classList.add("active");
   $("#createPanel").classList.remove("active");
 }
+function leaveInviteMode() {
+  const url = new URL(location.href);
+  url.searchParams.delete("sala");
+  url.searchParams.delete("room");
+  url.hash = "";
+  history.replaceState({}, "", `${url.pathname}${url.search}` || "./arena.html");
+  const input = $("#joinCode");
+  input.value = "";
+  applyInviteMode();
+  setTimeout(() => input.focus(), 40);
+}
+
 function applyInviteMode() {
   const inputGroup = $("#joinCodeInputGroup");
   const input = $("#joinCode");
@@ -265,8 +329,10 @@ function clearRoomListeners() {
   state.unsubs = [];
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
+  clearInterval(state.countdownTimer);
   state.questionTimer = null;
   state.pdfTimer = null;
+  state.countdownTimer = null;
 }
 
 async function enterRoom(code) {
@@ -347,13 +413,11 @@ function bindCodePeek() {
 }
 
 function orderedPlayers() {
-  return Object.entries(state.players).map(([id, player]) => {
-    const score = Number(state.scores[id] || 0);
-    const progress = state.progress[id];
-    const completed = state.meta?.activityMode === "pdf" ? (state.pdfResponses[id] ? 1 : 0) : Number(progress?.completed || 0);
-    const total = state.meta?.activityMode === "pdf" ? 1 : Number(progress?.total || state.meta?.totalQuestions || 0);
-    return { id, ...player, score, completed, total };
-  }).sort((a,b) => b.score - a.score || b.completed - a.completed || String(a.nickname).localeCompare(String(b.nickname), "pt-BR"));
+  return Object.entries(state.players).map(([id, player]) => ({
+    id,
+    ...player,
+    score: Number(state.scores[id] || 0)
+  })).sort((a, b) => b.score - a.score || Number(a.joinedAt || 0) - Number(b.joinedAt || 0) || String(a.nickname).localeCompare(String(b.nickname), "pt-BR"));
 }
 function renderPlayers() {
   const players = orderedPlayers();
@@ -364,7 +428,6 @@ function renderPlayers() {
         <span class="player-position">${i + 1}º</span>
         <div class="player-meta">
           <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${p.id === state.playerId ? " (você)" : ""}</div>
-          ${state.meta?.phase !== "lobby" ? `<div class="player-progress">${p.completed}/${p.total || 0} concluídas</div>` : ""}
         </div>
       </div>
       <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
@@ -375,6 +438,7 @@ function renderPhaseHeader() {
   if (!state.meta) return;
   const titles = {
     lobby: "Lobby da sala",
+    countdown: "Preparando atividade",
     answering: "Atividade em andamento",
     pdfAnswering: "Atividade em PDF",
     finished: "Atividade concluída"
@@ -388,16 +452,54 @@ async function renderPhase(force = false) {
   gameContent.dataset.phase = state.meta.phase;
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
+  clearInterval(state.countdownTimer);
+  state.countdownTimer = null;
   if (state.meta.phase === "lobby") {
     renderLobby();
     renderLobbyContentPanel();
   } else {
     lobbyContentPanel.hidden = true;
     lobbyContentPanel.innerHTML = "";
-    if (state.meta.phase === "answering") await renderCurrentQuestion();
+    if (state.meta.phase === "countdown") renderCountdown();
+    else if (state.meta.phase === "answering") await renderCurrentQuestion();
     else if (state.meta.phase === "pdfAnswering") await renderPdfActivity();
     else if (state.meta.phase === "finished") renderFinished();
   }
+}
+
+function renderCountdown() {
+  state.countdownLastValue = null;
+  gameContent.innerHTML = `
+    <div class="countdown-stage">
+      <img class="countdown-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+      <span class="kicker">PREPARE-SE</span>
+      <div id="countdownNumber" class="countdown-number">5</div>
+      <p>A atividade vai começar.</p>
+    </div>`;
+
+  const tick = async () => {
+    const end = Number(state.meta?.countdownEndsAt || 0);
+    const left = Math.max(0, end - (Date.now() + state.serverOffset));
+    const value = Math.max(0, Math.ceil(left / 1000) - 1);
+    const number = $("#countdownNumber");
+    if (number) number.textContent = String(value);
+    if (state.countdownLastValue !== value) {
+      state.countdownLastValue = value;
+      playCountdownSound(value);
+      number?.classList.remove("pulse");
+      requestAnimationFrame(() => number?.classList.add("pulse"));
+    }
+    if (left <= 0) {
+      clearInterval(state.countdownTimer);
+      state.countdownTimer = null;
+      if (isOwner()) {
+        try { await completeGameStart(state.roomCode); }
+        catch (error) { toast(error.message || "Não foi possível iniciar a atividade.", "error"); }
+      }
+    }
+  };
+  tick();
+  state.countdownTimer = setInterval(tick, 100);
 }
 
 function renderLobby() {
@@ -729,21 +831,91 @@ async function renderPdfActivity() {
     return;
   }
   const count = Number(state.meta.pdfQuestionCount || 1);
-  const fields = Array.from({ length: count }, (_, i) => `<div class="pdf-answer-field math-pdf-field"><label><span>Resposta ${i + 1}</span><math-field id="pdfMath${i}" class="math-answer-field" virtual-keyboard-mode="manual"></math-field></label>${mathToolbar(`pdfMath${i}`)}</div>`).join("");
+  state.pdfSource = pdfSource;
+  state.pdfAnswerIndex = Math.min(state.pdfAnswerIndex || 0, count - 1);
+  if (!Array.isArray(state.pdfDraftAnswers) || state.pdfDraftAnswers.length !== count) {
+    state.pdfDraftAnswers = Array.from({ length: count }, () => "");
+  }
   gameContent.innerHTML = `
-    <div class="pdf-activity-layout pdf-activity-v9">
-      <section class="pdf-viewer-card"><div class="pdf-viewer-head"><div><span class="kicker">MATERIAL</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>${state.meta.usePdfTimer !== false ? '<div id="pdfGlobalTimer" class="timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>'}</div><iframe class="pdf-frame" src="${escapeHtml(pdfSource)}" title="Atividade em PDF"></iframe></section>
-      <section class="pdf-answer-card"><div class="pdf-answer-head"><div><span class="kicker">RESPOSTAS</span><h2>${count} campos</h2></div></div><div class="pdf-answer-list">${fields}</div><button id="submitPdfButton" class="btn btn-primary pdf-finish-button" type="button">Enviar todas as respostas</button></section>
+    <div class="pdf-activity-layout pdf-activity-stacked">
+      <section class="pdf-viewer-card pdf-viewer-wide">
+        <div class="pdf-viewer-head">
+          <div><span class="kicker">MATERIAL</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>
+          ${state.meta.usePdfTimer !== false ? '<div id="pdfGlobalTimer" class="timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>'}
+        </div>
+        <iframe class="pdf-frame pdf-frame-wide" src="${escapeHtml(pdfSource)}" title="Atividade em PDF"></iframe>
+      </section>
+      <section id="pdfSingleAnswerCard" class="pdf-answer-card pdf-answer-single"></section>
     </div>`;
-  bindMathToolbar(gameContent);
-  $("#submitPdfButton").addEventListener("click", async (event) => submitPdfFromFields(event.currentTarget));
+  renderPdfAnswerStep();
   if (state.meta.usePdfTimer !== false) startPdfTimer();
 }
 
-async function submitPdfFromFields(button, timed = false) {
+function captureCurrentPdfAnswer() {
+  const field = $("#pdfMathCurrent");
+  if (!field) return;
+  state.pdfDraftAnswers[state.pdfAnswerIndex] = String(field.value || "").trim();
+}
+
+function renderPdfAnswerStep() {
+  const card = $("#pdfSingleAnswerCard");
+  if (!card) return;
   const count = Number(state.meta.pdfQuestionCount || 1);
-  const answers = Array.from({ length: count }, (_, i) => String($(`#pdfMath${i}`)?.value || "").trim());
-  if (!timed && answers.some((v) => !v)) return toast("Preencha todas as respostas antes de enviar.", "error");
+  const index = Math.max(0, Math.min(state.pdfAnswerIndex, count - 1));
+  state.pdfAnswerIndex = index;
+  const answered = state.pdfDraftAnswers.filter((value) => String(value || "").trim()).length;
+  card.innerHTML = `
+    <div class="pdf-answer-head pdf-answer-step-head">
+      <div>
+        <span class="kicker">RESPOSTA</span>
+        <h2>Questão ${index + 1} de ${count}</h2>
+      </div>
+      <span class="pdf-answer-counter">${answered}/${count} preenchidas</span>
+    </div>
+    <div class="pdf-single-field-wrap">
+      <label class="math-pdf-field">
+        <span>Resposta da questão ${index + 1}</span>
+        <math-field id="pdfMathCurrent" class="math-answer-field math-answer-field-large" virtual-keyboard-mode="manual"></math-field>
+      </label>
+      ${mathToolbar("pdfMathCurrent")}
+    </div>
+    <div class="pdf-answer-navigation">
+      <button id="pdfPreviousButton" class="btn btn-secondary" type="button" ${index === 0 ? "disabled" : ""}>Anterior</button>
+      <div class="pdf-question-dots" aria-label="Navegação das questões">
+        ${Array.from({ length: count }, (_, i) => `<button type="button" class="pdf-question-dot ${i === index ? "active" : ""} ${String(state.pdfDraftAnswers[i] || "").trim() ? "answered" : ""}" data-pdf-index="${i}" aria-label="Ir para questão ${i + 1}">${i + 1}</button>`).join("")}
+      </div>
+      ${index < count - 1
+        ? '<button id="pdfNextButton" class="btn btn-primary" type="button">Próxima</button>'
+        : '<button id="submitPdfButton" class="btn btn-primary" type="button">Enviar respostas</button>'}
+    </div>`;
+  const field = $("#pdfMathCurrent");
+  field.value = state.pdfDraftAnswers[index] || "";
+  bindMathToolbar(card);
+  $("#pdfPreviousButton")?.addEventListener("click", () => {
+    captureCurrentPdfAnswer();
+    state.pdfAnswerIndex -= 1;
+    renderPdfAnswerStep();
+  });
+  $("#pdfNextButton")?.addEventListener("click", () => {
+    captureCurrentPdfAnswer();
+    state.pdfAnswerIndex += 1;
+    renderPdfAnswerStep();
+  });
+  $$('[data-pdf-index]', card).forEach((button) => button.addEventListener("click", () => {
+    captureCurrentPdfAnswer();
+    state.pdfAnswerIndex = Number(button.dataset.pdfIndex);
+    renderPdfAnswerStep();
+  }));
+  $("#submitPdfButton")?.addEventListener("click", async (event) => {
+    captureCurrentPdfAnswer();
+    await submitPdfFromDrafts(event.currentTarget);
+  });
+}
+
+async function submitPdfFromDrafts(button, timed = false) {
+  captureCurrentPdfAnswer();
+  const answers = [...state.pdfDraftAnswers];
+  if (!timed && answers.some((value) => !String(value || "").trim())) return toast("Preencha todas as respostas antes de enviar.", "error");
   if (button) setBusy(button, true, "Enviando...");
   try {
     await submitPdfAnswers(state.roomCode, state.playerId, answers);
@@ -765,7 +937,7 @@ function startPdfTimer() {
     if (left <= 0) {
       clearInterval(state.pdfTimer);
       const existing = await getMyPdfResponse(state.roomCode, state.playerId);
-      if (!existing) await submitPdfFromFields(null, true);
+      if (!existing) await submitPdfFromDrafts(null, true);
       if (isOwner()) await finalizePdfGame(state.roomCode, { force: true });
     }
   };
@@ -925,6 +1097,7 @@ async function tryRestoreRoom() {
 }
 
 $("#joinCode").addEventListener("input", (e) => { e.target.value = normalizeCode(e.target.value); });
+$("#enterAnotherRoomButton").addEventListener("click", leaveInviteMode);
 $("#createForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!isGoogleUser(state.user)) return toast("Apenas usuários cadastrados podem criar salas.", "error");
@@ -961,6 +1134,7 @@ bindHomeTabs();
 bindCodePeek();
 bindSettings();
 setupNumericControls();
+bindInterfaceSounds();
 
 let authResolved = false;
 onAuthStateChanged(auth, async (user) => {
@@ -975,6 +1149,10 @@ onAuthStateChanged(auth, async (user) => {
 
 (async function init() {
   if (!configLooksReady) toast("Configure o Firebase antes de usar o projeto.", "error");
+  try {
+    const offsetSnap = await get(ref(db, ".info/serverTimeOffset"));
+    state.serverOffset = Number(offsetSnap.val() || 0);
+  } catch {}
   applyInviteMode();
   cleanupAbandonedRooms().catch(() => {});
 })();

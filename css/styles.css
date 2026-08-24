@@ -1484,3 +1484,148 @@ body,
   .timer-fields-inline { grid-template-columns: 1fr; }
   *::-webkit-scrollbar { width: 7px; height: 7px; }
 }
+
+/* v13 - convite, contagem, áudio e atividade PDF em fluxo vertical */
+.invite-change-room {
+  justify-self: start;
+  margin-top: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #8ceefa;
+  font: inherit;
+  font-size: .74rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.invite-change-room:hover { color: #d5fbff; }
+
+.countdown-stage {
+  min-height: 520px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  text-align: center;
+  overflow: hidden;
+}
+.countdown-mascot {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  margin-bottom: 4px;
+  filter: drop-shadow(0 16px 28px rgba(0, 17, 67, .34));
+}
+.countdown-number {
+  min-width: 150px;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: clamp(6rem, 13vw, 10rem);
+  font-weight: 800;
+  line-height: .9;
+  color: #effcff;
+  text-shadow: 0 0 36px rgba(51, 224, 245, .34);
+  transform: scale(1);
+}
+.countdown-number.pulse { animation: countdownPulse .42s ease-out; }
+.countdown-stage p { margin: 4px 0 0; color: #9fc0e8; }
+@keyframes countdownPulse {
+  0% { transform: scale(.74); opacity: .25; }
+  62% { transform: scale(1.09); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.pdf-activity-layout.pdf-activity-stacked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  width: 100%;
+}
+.pdf-viewer-wide,
+.pdf-answer-single { width: 100%; max-width: none; }
+.pdf-viewer-wide { overflow: hidden; }
+.pdf-frame.pdf-frame-wide {
+  width: 100%;
+  height: min(82vh, 980px);
+  min-height: 680px;
+}
+.pdf-answer-card.pdf-answer-single {
+  max-height: none;
+  overflow: visible;
+  padding-bottom: 0;
+}
+.pdf-answer-step-head { border-bottom: 1px solid rgba(255,255,255,.065); }
+.pdf-answer-counter {
+  color: #a9c9ed;
+  font-size: .77rem;
+  font-weight: 800;
+}
+.pdf-single-field-wrap {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+.math-answer-field.math-answer-field-large {
+  width: 100%;
+  min-height: 118px;
+  padding: 18px;
+  font-size: 1.2rem;
+}
+.pdf-answer-navigation {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px 18px;
+}
+.pdf-question-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pdf-question-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.045);
+  color: #afc9e9;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pdf-question-dot.answered {
+  border-color: rgba(46, 224, 187, .3);
+  color: #c7ffed;
+  background: rgba(46, 224, 187, .08);
+}
+.pdf-question-dot.active {
+  border-color: rgba(72, 223, 244, .56);
+  color: #061b4c;
+  background: linear-gradient(135deg, #5ce9f6, #a9fbff);
+  box-shadow: 0 8px 20px rgba(35, 205, 234, .15);
+}
+
+/* O andamento individual não aparece na lista de jogadores. */
+.player-progress { display: none !important; }
+
+@media (max-width: 760px) {
+  .pdf-frame.pdf-frame-wide { min-height: 520px; height: 70vh; }
+  .pdf-answer-navigation {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pdf-question-dots {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .pdf-answer-navigation > .btn:first-of-type { grid-column: 1; }
+  .pdf-answer-navigation > .btn:last-of-type { grid-column: 2; }
+}
+
+@media (max-width: 520px) {
+  .pdf-frame.pdf-frame-wide { min-height: 430px; height: 64vh; }
+  .pdf-single-field-wrap { padding: 14px; }
+  .pdf-answer-navigation { padding: 0 14px 14px; gap: 10px; }
+  .pdf-question-dot { width: 31px; height: 31px; border-radius: 10px; }
+}

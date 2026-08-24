@@ -301,8 +301,44 @@ export async function startGame(code) {
   ]);
   const meta = metaSnap.val();
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono pode iniciar a atividade.");
+  if (meta.phase !== "lobby") throw new Error("A atividade já está sendo iniciada.");
   const players = playersSnap.val() || {};
   if (Object.keys(players).length < 2) throw new Error("É necessário pelo menos 2 jogadores na sala.");
+
+  if (meta.activityMode === "pdf") {
+    const pdfSource = await getRoomPdfSource(code, meta);
+    if (!pdfSource) throw new Error("Anexe um PDF antes de iniciar.");
+    if (!Number(meta.pdfQuestionCount)) throw new Error("Informe a quantidade de respostas do PDF.");
+  } else {
+    const questions = (await get(ref(db, `rooms/${code}/questions`))).val() || {};
+    if (!Object.keys(questions).length) throw new Error("Cadastre pelo menos uma questão antes de iniciar.");
+  }
+
+  const now = await getServerNow();
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "countdown",
+    countdownStartedAt: now,
+    countdownEndsAt: now + 6000,
+    updatedAt: now
+  });
+}
+
+export async function completeGameStart(code) {
+  const user = auth.currentUser;
+  const [metaSnap, playersSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/players`))
+  ]);
+  const meta = metaSnap.val();
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) return false;
+  if (meta.phase !== "countdown") return false;
+  const now = await getServerNow();
+  if (Number(meta.countdownEndsAt || 0) > now) return false;
+  const players = playersSnap.val() || {};
+  if (Object.keys(players).length < 2) {
+    await update(ref(db, `rooms/${code}/meta`), { phase: "lobby", countdownStartedAt: 0, countdownEndsAt: 0, updatedAt: now });
+    throw new Error("Não há jogadores suficientes para iniciar.");
+  }
 
   await Promise.allSettled([
     remove(ref(db, `rooms/${code}/responses`)),
@@ -312,8 +348,9 @@ export async function startGame(code) {
     remove(ref(db, `scores/${code}`))
   ]);
 
-  if (meta.activityMode === "pdf") return startPdfGame(code, meta, players);
-  return startQuestionGame(code, meta, players);
+  if (meta.activityMode === "pdf") await startPdfGame(code, meta, players);
+  else await startQuestionGame(code, meta, players);
+  return true;
 }
 
 async function startQuestionGame(code, meta, players) {
@@ -343,6 +380,8 @@ async function startQuestionGame(code, meta, players) {
   writes[`rooms/${code}/meta/totalQuestions`] = qids.length;
   writes[`rooms/${code}/meta/startedAt`] = now;
   writes[`rooms/${code}/meta/phaseEndsAt`] = 0;
+  writes[`rooms/${code}/meta/countdownStartedAt`] = 0;
+  writes[`rooms/${code}/meta/countdownEndsAt`] = 0;
   writes[`rooms/${code}/meta/updatedAt`] = now;
   await update(ref(db), writes);
 }
@@ -357,6 +396,8 @@ async function startPdfGame(code, meta, players) {
   writes[`rooms/${code}/meta/phase`] = "pdfAnswering";
   writes[`rooms/${code}/meta/startedAt`] = now;
   writes[`rooms/${code}/meta/phaseEndsAt`] = meta.usePdfTimer !== false ? now + Number(meta.pdfAnswerSeconds || 1800) * 1000 : 0;
+  writes[`rooms/${code}/meta/countdownStartedAt`] = 0;
+  writes[`rooms/${code}/meta/countdownEndsAt`] = 0;
   writes[`rooms/${code}/meta/updatedAt`] = now;
   await update(ref(db), writes);
 }
