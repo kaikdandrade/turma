@@ -385,14 +385,11 @@ function renderRoomCode() {
     label.innerHTML = Array.from({ length: 6 }, () => '<span class="code-dot"></span>').join("");
     label.setAttribute("aria-label", "Código da sala oculto");
   }
-  const eyeOpen = $("#roomCodeEyeOpen");
-  const eyeOff = $("#roomCodeEyeOff");
-  if (eyeOpen) eyeOpen.hidden = state.roomCodeVisible;
-  if (eyeOff) eyeOff.hidden = !state.roomCodeVisible;
-  const toggle = $("#toggleRoomCodeButton");
-  if (toggle) {
-    toggle.setAttribute("aria-label", state.roomCodeVisible ? "Ocultar código da sala" : "Mostrar código da sala");
-    toggle.title = state.roomCodeVisible ? "Ocultar código" : "Mostrar código";
+
+  const peekButton = $("#toggleRoomCodeButton");
+  if (peekButton) {
+    peekButton.setAttribute("aria-label", "Segure para visualizar o código da sala");
+    peekButton.title = "Segure para visualizar";
   }
 }
 
@@ -512,6 +509,65 @@ function renderLobby() {
   });
 }
 
+function sanitizeNumericInput(input) {
+  if (!input) return "";
+  const digits = String(input.value || "").replace(/\D+/g, "");
+  if (input.value !== digits) input.value = digits;
+  return digits;
+}
+
+function normalizeNumericControl(control, { fallbackToMin = true } = {}) {
+  if (!control) return;
+  const input = $("input", control);
+  if (!input) return;
+  const min = Number(control.dataset.min ?? 0);
+  const max = Number(control.dataset.max ?? Number.MAX_SAFE_INTEGER);
+  const raw = sanitizeNumericInput(input);
+  if (!raw) {
+    if (fallbackToMin) input.value = String(min);
+    return;
+  }
+  const value = Math.min(max, Math.max(min, Number(raw)));
+  input.value = String(value);
+}
+
+function syncNumericControlDisabled(input, disabled) {
+  if (!input) return;
+  input.disabled = disabled;
+  const control = input.closest("[data-numeric-control]");
+  if (!control) return;
+  $$('[data-numeric-step]', control).forEach((button) => { button.disabled = disabled; });
+}
+
+function bindNumericControls() {
+  $$('[data-numeric-control]').forEach((control) => {
+    if (control.dataset.bound === "true") return;
+    control.dataset.bound = "true";
+    const input = $("input", control);
+    if (!input) return;
+
+    input.addEventListener("input", () => sanitizeNumericInput(input));
+    input.addEventListener("blur", () => normalizeNumericControl(control));
+    input.addEventListener("keydown", (event) => {
+      if (["e", "E", "+", "-", ".", ","].includes(event.key)) event.preventDefault();
+    });
+
+    $$('[data-numeric-step]', control).forEach((button) => {
+      button.addEventListener("click", () => {
+        if (input.disabled) return;
+        const min = Number(control.dataset.min ?? 0);
+        const max = Number(control.dataset.max ?? Number.MAX_SAFE_INTEGER);
+        const step = Math.max(1, Number(control.dataset.step ?? 1));
+        const direction = Number(button.dataset.numericStep || 0);
+        const current = Number(sanitizeNumericInput(input) || min);
+        input.value = String(Math.min(max, Math.max(min, current + (step * direction))));
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+      });
+    });
+  });
+}
+
 function populateSettingsDialog() {
   if (!state.meta) return;
   $("#settingsRoomName").value = state.meta.roomName || "";
@@ -536,8 +592,8 @@ function populateSettingsDialog() {
 function syncTimerFields() {
   const creationInput = $("#settingsCreationSeconds");
   const answerInput = $("#settingsAnswerSeconds");
-  if (creationInput) creationInput.disabled = !$("#useCreationTimer").checked;
-  if (answerInput) answerInput.disabled = !$("#useAnswerTimer").checked;
+  syncNumericControlDisabled(creationInput, !$("#useCreationTimer").checked);
+  syncNumericControlDisabled(answerInput, !$("#useAnswerTimer").checked);
 }
 
 function selectedActivityMode() {
@@ -575,6 +631,7 @@ function closeSettingsDialog() {
 }
 
 function bindSettingsDialog() {
+  bindNumericControls();
   $("#openSettingsButton")?.addEventListener("click", openSettingsDialog);
   $("#closeSettingsButton")?.addEventListener("click", closeSettingsDialog);
   $("#cancelSettingsButton")?.addEventListener("click", closeSettingsDialog);
@@ -1188,10 +1245,36 @@ $("#copyRoomLinkButton").addEventListener("click", async (event) => {
   }
 });
 
-$("#toggleRoomCodeButton")?.addEventListener("click", () => {
-  state.roomCodeVisible = !state.roomCodeVisible;
-  renderRoomCode();
-});
+const roomCodePeekButton = $("#toggleRoomCodeButton");
+if (roomCodePeekButton) {
+  const showRoomCodeWhileHeld = (event) => {
+    if (event) event.preventDefault();
+    state.roomCodeVisible = true;
+    renderRoomCode();
+  };
+  const hideRoomCode = (event) => {
+    if (event?.type === "click") event.preventDefault();
+    if (!state.roomCodeVisible) return;
+    state.roomCodeVisible = false;
+    renderRoomCode();
+  };
+
+  roomCodePeekButton.addEventListener("pointerdown", showRoomCodeWhileHeld);
+  roomCodePeekButton.addEventListener("pointerup", hideRoomCode);
+  roomCodePeekButton.addEventListener("pointercancel", hideRoomCode);
+  roomCodePeekButton.addEventListener("pointerleave", hideRoomCode);
+  roomCodePeekButton.addEventListener("blur", hideRoomCode);
+  roomCodePeekButton.addEventListener("contextmenu", (event) => event.preventDefault());
+  roomCodePeekButton.addEventListener("click", hideRoomCode);
+  roomCodePeekButton.addEventListener("keydown", (event) => {
+    if (event.key === " " || event.key === "Enter") showRoomCodeWhileHeld(event);
+  });
+  roomCodePeekButton.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") hideRoomCode(event);
+  });
+  window.addEventListener("pointerup", hideRoomCode);
+  window.addEventListener("blur", hideRoomCode);
+}
 
 bindHomeTabs();
 bindSettingsDialog();
