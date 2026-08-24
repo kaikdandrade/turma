@@ -26,7 +26,7 @@ import { firebaseConfig } from "./firebase-config.js";
 const configLooksReady = !Object.values(firebaseConfig).some((value) => String(value).includes("COLE_") || String(value).includes("SEU_PROJETO"));
 
 if (!configLooksReady) {
-  console.warn("Qlash: configure o arquivo js/firebase-config.js antes de usar o Firebase.");
+  console.warn("Qlashh: a conexão com o Banco de dados ainda não foi configurada.");
 }
 
 const app = initializeApp(firebaseConfig);

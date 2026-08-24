@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260821-17">
+  <link rel="stylesheet" href="./css/styles.css?v=20260821-18">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -102,8 +102,6 @@
             <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
             <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
             <button id="openSettingsButton" class="btn btn-primary btn-small" type="button">Configurações</button>
-            <button id="leaveCurrentRoomButton" class="btn btn-secondary btn-small" type="button">Sair da sala</button>
-            <button id="closeRoomButton" class="btn btn-danger btn-small" type="button">Fechar sala</button>
           </div>
           <div id="gameContent" class="game-content"></div>
         </section>
@@ -263,7 +261,7 @@
         <button id="cancelCloseRoomTop" class="dialog-close" type="button">Fechar</button>
       </div>
       <div class="dialog-content">
-        <p class="close-room-warning">Todos os estudantes serão removidos e os dados desta sala serão apagados do Realtime Database.</p>
+        <p class="close-room-warning">Todos os estudantes serão removidos e os dados desta sala serão apagados do Banco de dados.</p>
       </div>
       <div class="dialog-footer">
         <button id="cancelCloseRoomButton" class="btn btn-secondary" type="button">Cancelar</button>
@@ -282,15 +280,6 @@
     </div>
   </div>
 
-  <div id="countdownOverlay" class="countdown-overlay" hidden aria-live="assertive">
-    <div class="countdown-overlay-card">
-      <img src="./assets/qlash-mascot.png" alt="Qlashh" class="countdown-overlay-mascot">
-      <span class="kicker">PREPARE-SE</span>
-      <strong id="countdownOverlayNumber" class="countdown-overlay-number">5</strong>
-      <span class="countdown-overlay-copy">A atividade vai começar</span>
-    </div>
-  </div>
-
   <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
 
   <template id="spinnerTemplate">
@@ -300,6 +289,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260821-17"></script>
+  <script type="module" src="./js/arena.js?v=20260821-18"></script>
 </body>
 </html>

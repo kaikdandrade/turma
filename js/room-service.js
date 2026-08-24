@@ -273,8 +273,8 @@ export async function uploadRoomPdf(code, file) {
   try {
     await set(ref(db, `roomFiles/${code}/pdf`), payload);
   } catch (error) {
-    console.error("Realtime Database PDF upload error", error);
-    throw new Error("Não foi possível compartilhar o PDF pelo Realtime Database. Verifique as regras e a conexão.");
+    console.error("PDF database upload error", error);
+    throw new Error("Não foi possível salvar o PDF no Banco de dados. Verifique a conexão e tente novamente.");
   }
 
   return {

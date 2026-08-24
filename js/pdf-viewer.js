@@ -197,8 +197,12 @@ export class QlashPdfViewer {
     if (!stage || !canvas) return;
 
     try { this.renderTask?.cancel?.(); } catch {}
-    if (loading) loading.hidden = false;
+    if (loading) {
+      loading.hidden = false;
+      loading.style.display = "flex";
+    }
     canvas.hidden = true;
+    canvas.style.display = "none";
 
     const page = await this.pdf.getPage(this.pageNumber);
     const naturalViewport = page.getViewport({ scale: 1 });
@@ -226,8 +230,12 @@ export class QlashPdfViewer {
       if (error?.name === "RenderingCancelledException") return;
       throw error;
     }
-    if (loading) loading.hidden = true;
+    if (loading) {
+      loading.hidden = true;
+      loading.style.display = "none";
+    }
     canvas.hidden = false;
+    canvas.style.display = "block";
     const shell = this.root.querySelector("[data-pdf-shell]");
     shell?.classList.remove("is-loading");
     shell?.classList.add("is-ready");

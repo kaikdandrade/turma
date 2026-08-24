@@ -2645,3 +2645,45 @@ body,
   border-top: 1px solid rgba(126,213,255,.09);
 }
 .math-answer-line:focus-within { outline: none; box-shadow: none; }
+
+
+/* v18 - ajustes de lobby, PDF e ações */
+.btn-danger {
+  color: #fff;
+  background: linear-gradient(135deg, #e9364f, #c91f39);
+  border: 1px solid rgba(255, 132, 147, .42);
+  box-shadow: 0 12px 28px rgba(201, 31, 57, .24);
+}
+.btn-danger:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f0445b, #d52640);
+  box-shadow: 0 15px 32px rgba(201, 31, 57, .32);
+}
+.room-header-actions .btn {
+  min-height: 48px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+#startActivityButton {
+  min-width: 280px;
+  min-height: 50px;
+  padding-inline: 34px;
+}
+.lobby-start-actions { margin-top: 4px; }
+.lobby-exit-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(126, 213, 255, .1);
+}
+.lobby-exit-actions .btn {
+  min-width: 180px;
+}
+.custom-pdf-loading[hidden],
+.custom-pdf-canvas[hidden] {
+  display: none !important;
+}
+@media (max-width: 700px) {
+  #startActivityButton { width: 100%; min-width: 0; }
+  .lobby-exit-actions .btn { width: 100%; min-width: 0; }
+}

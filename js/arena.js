@@ -71,9 +71,7 @@ const state = {
   questionTimer: null,
   pdfTimer: null,
   countdownTimer: null,
-  countdownOverlayTimer: null,
   countdownLastValue: null,
-  countdownCompleting: false,
   voiceAutoKey: "",
   voiceJoinInFlight: false,
   voicePermissionError: "",
@@ -520,7 +518,6 @@ async function showHome({ leave = false } = {}) {
   state.pdfDraftAnswers = [];
   state.pdfAnswerIndex = 0;
   state.current = null;
-  stopCountdownOverlay();
   homeView.classList.add("active");
   roomView.classList.remove("active");
   lobbyContentPanel.hidden = true;
@@ -537,11 +534,9 @@ function clearRoomListeners() {
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
   clearInterval(state.countdownTimer);
-  clearInterval(state.countdownOverlayTimer);
   state.questionTimer = null;
   state.pdfTimer = null;
   state.countdownTimer = null;
-  state.countdownOverlayTimer = null;
 }
 
 async function enterRoom(code) {
@@ -598,8 +593,6 @@ function setupRoomListeners(code) {
     renderPhaseHeader();
     renderRoomActions();
     renderPlayers();
-    if (meta.phase === "countdown") startCountdownOverlay();
-    else stopCountdownOverlay();
     if (meta.voiceEnabled !== false && Object.keys(state.players).length) ensureAutomaticVoice({ notify: true }).catch(() => {});
     if (phaseChanged || !gameContent.dataset.phase) await renderPhase(true);
     else if (meta.phase === "lobby") {
@@ -683,20 +676,14 @@ function renderRoomActions() {
   const inviteAllowed = canInviteFromRoom();
   const owner = isOwner();
   const inLobby = state.meta.phase === "lobby";
-  const finished = state.meta.phase === "finished";
   const copyCode = $("#copyCodeButton");
   const copyLink = $("#copyRoomLinkButton");
   const settings = $("#openSettingsButton");
-  const leaveButton = $("#leaveCurrentRoomButton");
-  const closeButton = $("#closeRoomButton");
-
   if (copyCode) copyCode.hidden = !inLobby || !inviteAllowed;
   if (copyLink) copyLink.hidden = !inLobby || !inviteAllowed;
   if (settings) settings.hidden = !inLobby || !owner;
-  if (leaveButton) leaveButton.hidden = owner || finished;
-  if (closeButton) closeButton.hidden = !owner || finished;
 
-  const visibleButtons = [copyCode, copyLink, settings, leaveButton, closeButton].filter((button) => button && !button.hidden);
+  const visibleButtons = [copyCode, copyLink, settings].filter((button) => button && !button.hidden);
   bar.hidden = visibleButtons.length === 0;
   bar.classList.toggle("owner-actions-visible", owner);
 }
@@ -852,58 +839,39 @@ async function renderPhase(force = false) {
   }
 }
 
-function stopCountdownOverlay() {
-  clearInterval(state.countdownOverlayTimer);
-  state.countdownOverlayTimer = null;
+function renderCountdown() {
   state.countdownLastValue = null;
-  const overlay = $("#countdownOverlay");
-  if (overlay) overlay.hidden = true;
-}
-
-function startCountdownOverlay() {
-  if (!state.meta || state.meta.phase !== "countdown") return;
-  const overlay = $("#countdownOverlay");
-  const number = $("#countdownOverlayNumber");
-  if (!overlay || !number) return;
-  if (state.countdownOverlayTimer && !overlay.hidden) return;
-  overlay.hidden = false;
-  clearInterval(state.countdownOverlayTimer);
-  state.countdownLastValue = null;
+  gameContent.innerHTML = `
+    <div class="countdown-stage">
+      <img class="countdown-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+      <span class="kicker">PREPARE-SE</span>
+      <div id="countdownNumber" class="countdown-number">5</div>
+      <p>A atividade vai começar.</p>
+    </div>`;
 
   const tick = async () => {
     const end = Number(state.meta?.countdownEndsAt || 0);
     const left = Math.max(0, end - (Date.now() + state.serverOffset));
     const value = Math.max(0, Math.ceil(left / 1000) - 1);
-    number.textContent = String(value);
+    const number = $("#countdownNumber");
+    if (number) number.textContent = String(value);
     if (state.countdownLastValue !== value) {
       state.countdownLastValue = value;
       playCountdownSound(value);
-      number.classList.remove("pulse");
-      requestAnimationFrame(() => number.classList.add("pulse"));
+      number?.classList.remove("pulse");
+      requestAnimationFrame(() => number?.classList.add("pulse"));
     }
     if (left <= 0) {
-      clearInterval(state.countdownOverlayTimer);
-      state.countdownOverlayTimer = null;
-      if (isOwner() && !state.countdownCompleting) {
-        state.countdownCompleting = true;
+      clearInterval(state.countdownTimer);
+      state.countdownTimer = null;
+      if (isOwner()) {
         try { await completeGameStart(state.roomCode); }
         catch (error) { toast(error.message || "Não foi possível iniciar a atividade.", "error"); }
-        finally { state.countdownCompleting = false; }
       }
     }
   };
   tick();
-  state.countdownOverlayTimer = setInterval(tick, 80);
-}
-
-function renderCountdown() {
-  gameContent.innerHTML = `
-    <div class="countdown-stage countdown-stage-background">
-      <img class="countdown-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
-      <span class="kicker">PREPARANDO A ATIVIDADE</span>
-      <p>A contagem regressiva está aparecendo para todos os jogadores.</p>
-    </div>`;
-  startCountdownOverlay();
+  state.countdownTimer = setInterval(tick, 100);
 }
 
 function renderLobby() {
@@ -924,8 +892,13 @@ function renderLobby() {
           <div class="summary-item"><span>Conteúdo</span><strong>${contentCount}</strong></div>
           <div class="summary-item"><span>Tempo</span><strong>${state.meta.activityMode === "pdf" ? (state.meta.usePdfTimer === false ? "Sem limite" : `${Math.round(Number(state.meta.pdfAnswerSeconds || 0)/60)} min`) : (state.meta.useAnswerTimer === false ? "Sem limite" : `${state.meta.answerSeconds}s por questão`)}</strong></div>
         </div>
-        <div class="owner-actions">
+        <div class="owner-actions lobby-start-actions">
           ${isOwner() ? '<button id="startActivityButton" class="btn btn-primary" type="button">Iniciar atividade</button>' : '<span class="status-chip green">Aguardando o criador</span>'}
+        </div>
+        <div class="lobby-exit-actions">
+          ${isOwner()
+            ? '<button id="lobbyCloseRoomButton" class="btn btn-danger" type="button">Fechar sala</button>'
+            : '<button id="lobbyLeaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button>'}
         </div>
       </div></div>
     </div>`;
@@ -935,6 +908,8 @@ function renderLobby() {
     try { await startGame(state.roomCode); }
     catch (error) { toast(error.message || "Não foi possível iniciar.", "error"); setBusy(event.currentTarget, false); }
   });
+  $("#lobbyLeaveRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
+  $("#lobbyCloseRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.showModal());
 }
 
 function renderLobbyContentPanel() {
@@ -1393,7 +1368,7 @@ function renderFinished() {
       ${isOwner() ? feedbackSummary : ""}
       <div class="owner-actions">${isOwner()
         ? '<button id="finishCloseRoomButton" class="btn btn-danger" type="button">Fechar sala</button>'
-        : '<button id="leaveRoomButton" class="btn btn-secondary" type="button">Sair da sala</button>'}</div>
+        : '<button id="leaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button>'}</div>
     </div></div>`;
   $("#leaveRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
   $("#finishCloseRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.showModal());
@@ -1567,8 +1542,6 @@ $("#joinForm").addEventListener("submit", async (event) => {
 });
 $("#copyCodeButton").addEventListener("click", async () => { await copyPlainText(state.roomCode); toast("Código copiado.", "success"); });
 $("#copyRoomLinkButton").addEventListener("click", async () => { await copyPlainText(buildInviteUrl(state.roomCode)); toast("Link copiado.", "success"); });
-$("#leaveCurrentRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
-$("#closeRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.showModal());
 $("#cancelCloseRoomTop")?.addEventListener("click", () => $("#closeRoomDialog")?.close());
 $("#cancelCloseRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.close());
 $("#confirmCloseRoomButton")?.addEventListener("click", async (event) => {
@@ -1613,7 +1586,7 @@ onAuthStateChanged(auth, async (user) => {
 });
 
 (async function init() {
-  if (!configLooksReady) toast("Configure o Firebase antes de usar o projeto.", "error");
+  if (!configLooksReady) toast("O projeto ainda não está conectado ao Banco de dados.", "error");
   try {
     const offsetSnap = await get(ref(db, ".info/serverTimeOffset"));
     state.serverOffset = Number(offsetSnap.val() || 0);
