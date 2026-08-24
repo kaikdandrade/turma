@@ -34,7 +34,7 @@ Os textos apresentados aos jogadores usam termos amigáveis. Detalhes técnicos 
 - O cadastro de enunciados e alternativas do banco de questões agora usa o teclado matemático.
 - O botão **Fechar sala** foi removido do lobby e passou para o final das configurações da sala.
 - O botão **Sair da sala** dos participantes continua no final do lobby.
-## Revisão v20
+## Revisão v21
 
 - Persistência de participação reforçada para reload, inclusive quando o navegador precisa ser recarregado após liberar o microfone.
 - Nova opção para permitir ou bloquear novos jogadores depois que a atividade já começou.
@@ -42,3 +42,11 @@ Os textos apresentados aos jogadores usam termos amigáveis. Detalhes técnicos 
 - Bloco de convite corrigido para telas pequenas.
 - `index.html` recebeu uma revisão exclusiva de responsividade para celulares, sem alterar o layout de desktop.
 
+
+
+## Revisão v21
+- A sala volta automaticamente ao lobby após uma sessão concluída, permitindo iniciar novos estudos com as mesmas configurações ou alterá-las.
+- O criador pode encerrar apenas a partida atual e devolver todos ao lobby sem apagar a sala.
+- Estudantes podem sair da sala também durante a atividade; seus dados da sessão deixam de contar nas esperas.
+- Respostas discursivas e respostas do PDF passam por avaliação coletiva com votos de correta/incorreta.
+- Contagens de conclusão usam somente os integrantes que ainda pertencem à sala.
