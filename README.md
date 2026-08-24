@@ -1,88 +1,65 @@
 # Qlash
 
-Gincana de estudos multiplayer feita com **HTML + CSS + JavaScript + Firebase Authentication + Firebase Realtime Database**.
+Gincana de estudos multiplayer feita em HTML, CSS e JavaScript com Firebase Authentication, Realtime Database e Cloud Storage.
 
-## Estrutura
+## Arquivos principais
 
-```text
-Qlash/
-├── index.html
-├── arena.html
-├── assets/
-│   ├── qlash-logo.png
-│   ├── qlash-mascot.png
-│   └── google-g-logo.png
-├── css/
-│   └── styles.css
-├── js/
-│   ├── arena.js
-│   ├── firebase-config.js
-│   ├── firebase-service.js
-│   ├── room-service.js
-│   └── utils.js
-├── database.rules.json
-├── firebase.json
-└── .firebaserc.example
-```
+- `index.html`: apresentação do Qlash.
+- `arena.html`: entrada, criação de sala, lobby e partida.
+- `js/firebase-config.js`: configuração pública do projeto Firebase.
+- `database.rules.json`: regras do Realtime Database.
+- `storage.rules`: regras para os PDFs das atividades.
 
-## Páginas
+## Fluxo de acesso
 
-### `index.html`
-Página de apresentação do Qlash. O visual foi simplificado para evitar excesso de imagens e blocos concorrendo pela atenção.
+- Para entrar em uma sala, basta código + apelido.
+- Login com Google é opcional para participantes.
+- Somente usuário autenticado com Google pode criar uma sala.
+- A sala suporta até 10 jogadores.
 
-### `arena.html`
-Página focada em ação e formulário. É nela que o usuário entra com Google, cria ou entra em salas e joga.
+## Configurações da sala
+
+No lobby, o dono pode escolher entre dois formatos:
+
+### Questões criadas na sala
+
+- múltipla escolha;
+- discursiva;
+- cronômetro de criação opcional;
+- cronômetro por questão opcional;
+- pontuação opcional.
+
+### Atividade em PDF
+
+- o dono anexa um arquivo PDF;
+- informa quantos campos de resposta serão necessários, contando subquestões;
+- define o tempo total da atividade em minutos;
+- ao iniciar, todos recebem o mesmo PDF e a quantidade exata de campos configurada;
+- ao encerrar, as respostas ficam organizadas por questão para discussão.
+
+O projeto limita o PDF a 15 MB.
 
 ## Firebase
 
-O arquivo `js/firebase-config.js` já foi preenchido com os dados públicos fornecidos para o projeto `qlashh`.
+A configuração pública fornecida já foi colocada em `js/firebase-config.js`.
 
-O `databaseURL` não foi informado. O Firebase Realtime Database consegue tentar o host padrão com base no `projectId`, mas, se o banco tiver sido criado em outra região ou usar outra URL, copie a URL exata exibida em **Firebase Console > Realtime Database** e adicione ao objeto:
+Para o projeto funcionar, verifique no Firebase Console:
 
-```js
-databaseURL: "SUA_URL_EXATA_DO_REALTIME_DATABASE"
+1. Authentication: Google habilitado.
+2. Realtime Database: criado e com as regras de `database.rules.json` publicadas.
+3. Storage: criado e com as regras de `storage.rules` publicadas.
+4. Authorized domains: domínio do site autorizado para Google Sign-In.
+
+O `databaseURL` não foi informado. Se sua instância do Realtime Database usar uma URL regional e o SDK não conseguir detectá-la automaticamente, adicione a URL exata ao `firebaseConfig`.
+
+## Deploy
+
+Com a Firebase CLI configurada:
+
+```bash
+firebase deploy --only hosting,database,storage
 ```
 
-## Login com Google
+## Observação sobre Cloud Storage
 
-- Para **criar sala**, Google é obrigatório.
-- Para **entrar em sala**, Google é opcional.
-- Mesmo com Google conectado, o apelido da sala continua obrigatório.
-- O botão utiliza o ícone oficial colorido do Google em fundo branco.
-
-## Criação da sala
-
-Na tela inicial da arena, criar uma sala pede somente:
-
-- nome da sala;
-- apelido.
-
-As demais regras ficam dentro do lobby.
-
-## Configurações no lobby
-
-O dono da sala pode abrir **Configurações** e alterar:
-
-- nome da sala;
-- limite de 2 a 10 jogadores;
-- usar ou não cronômetro para criação de questões;
-- duração do cronômetro de criação;
-- usar ou não cronômetro por questão;
-- duração do cronômetro de resposta;
-- permitir múltipla escolha;
-- permitir discursiva;
-- ligar ou desligar pontuação.
-
-Quando um cronômetro é desligado, o dono recebe um controle manual para encerrar aquela fase.
-
-## Jogadores na sala
-
-Não existe um bloco separado de ranking durante a partida. A própria lista **Jogadores na sala** é ordenada por pontuação quando a pontuação está ativa. O dono não é forçado a permanecer na primeira posição.
-
-## Firebase Hosting
-
-Se você utiliza Firebase CLI, publique os arquivos e as regras com sua rotina normal de deploy. `firebase.json` já aponta para `database.rules.json`.
-
-## Segurança
-
-O projeto continua sendo uma aplicação front-end com Firebase e foi pensado para estudo colaborativo. Para uma competição com premiação ou necessidade real de antifraude, correção, pontuação e validações sensíveis deveriam ser executadas em backend confiável ou Cloud Functions.
+O modo de PDF usa Cloud Storage for Firebase. Em 2026, o Firebase exige que projetos com Cloud Storage estejam no plano Blaze, embora ainda exista cota sem cobrança dependendo da região e do uso.
