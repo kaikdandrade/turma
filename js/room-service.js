@@ -1,6 +1,7 @@
 import {
   auth,
   db,
+  storage,
   ref,
   get,
   set,
@@ -10,6 +11,9 @@ import {
   push,
   serverTimestamp,
   runTransaction,
+  storageRef,
+  uploadBytes,
+  getDownloadURL,
   isGoogleUser
 } from "./firebase-service.js";
 import { randomRoomCode, shuffle } from "./utils.js";
@@ -27,7 +31,7 @@ export async function getServerNow() {
 
 export async function createRoom({ roomName, nickname }) {
   const user = auth.currentUser;
-  if (!isGoogleUser(user)) throw new Error("Faça login com Google para criar uma sala.");
+  if (!isGoogleUser(user)) throw new Error("Apenas usuários cadastrados podem criar salas.");
 
   let code;
   let attempts = 0;
@@ -47,6 +51,7 @@ export async function createRoom({ roomName, nickname }) {
     ownerNickname: nickname,
     phase: "lobby",
     maxPlayers: 10,
+    activityMode: "collaborative",
     useCreationTimer: true,
     creationSeconds: 60,
     useAnswerTimer: true,
@@ -54,6 +59,11 @@ export async function createRoom({ roomName, nickname }) {
     allowMultiple: true,
     allowDiscursive: true,
     scoringEnabled: true,
+    pdfUrl: "",
+    pdfName: "",
+    pdfStoragePath: "",
+    pdfQuestionCount: 7,
+    pdfAnswerSeconds: 1800,
     currentQuestionId: "",
     currentIndex: -1,
     phaseEndsAt: 0,
@@ -82,11 +92,11 @@ export async function joinPlayer(code, playerId, nickname, { google = false } = 
   const mySnap = await get(myRef);
   const playersSnap = await get(ref(db, `rooms/${code}/players`));
   const players = playersSnap.val() || {};
-  const onlineCount = Object.values(players).filter((p) => p?.online).length;
+  const onlineCount = Object.values(players).filter((player) => player?.online).length;
 
   if (!mySnap.exists()) {
     if (meta.phase !== "lobby") throw new Error("A partida já começou. Novos jogadores não podem entrar agora.");
-    if (onlineCount >= Number(meta.maxPlayers || 10)) throw new Error("A sala está cheia.");
+    if (onlineCount >= 10) throw new Error("A sala já atingiu o limite de 10 jogadores.");
   }
 
   await set(myRef, {
@@ -122,6 +132,23 @@ export function clearPresenceListener() {
   presenceUnsubscribe = null;
 }
 
+export async function uploadRoomPdf(code, file) {
+  const user = auth.currentUser;
+  if (!isGoogleUser(user)) throw new Error("Apenas o dono autenticado pode enviar o PDF.");
+  if (!(file instanceof File)) throw new Error("Selecione um arquivo PDF.");
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("O arquivo precisa estar em formato PDF.");
+  if (file.size > 15 * 1024 * 1024) throw new Error("O PDF pode ter no máximo 15 MB.");
+
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da sala pode enviar o PDF.");
+
+  const path = `room-pdfs/${user.uid}/${code}/${Date.now()}.pdf`;
+  const fileRef = storageRef(storage, path);
+  await uploadBytes(fileRef, file, { contentType: "application/pdf" });
+  const url = await getDownloadURL(fileRef);
+  return { url, path, name: file.name };
+}
+
 export async function updateRoomSettings(code, patch) {
   const user = auth.currentUser;
   if (!isGoogleUser(user)) throw new Error("Apenas o dono autenticado pode alterar as configurações.");
@@ -133,6 +160,7 @@ export async function updateRoomSettings(code, patch) {
 
   await update(ref(db, `rooms/${code}/meta`), {
     ...patch,
+    maxPlayers: 10,
     updatedAt: await getServerNow()
   });
 }
@@ -141,6 +169,7 @@ export async function submitQuestion(code, playerId, payload) {
   if (!playerId) throw new Error("Você não está identificado nesta sala.");
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
   if (!meta) throw new Error("Sala não encontrada.");
+  if (meta.activityMode === "pdf") throw new Error("Esta sala está usando uma atividade em PDF.");
   if (payload.type === "multiple" && !meta.allowMultiple) throw new Error("A sala não está aceitando múltipla escolha.");
   if (payload.type === "discursive" && !meta.allowDiscursive) throw new Error("A sala não está aceitando questões discursivas.");
 
@@ -170,6 +199,13 @@ export async function submitQuestion(code, playerId, payload) {
   return questionId;
 }
 
+export async function startGame(code) {
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta) throw new Error("Sala não encontrada.");
+  if (meta.activityMode === "pdf") return startPdfPhase(code);
+  return startCreationPhase(code);
+}
+
 export async function startCreationPhase(code) {
   const now = await getServerNow();
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
@@ -182,6 +218,43 @@ export async function startCreationPhase(code) {
     currentIndex: -1,
     currentQuestionId: "",
     updatedAt: now
+  });
+}
+
+export async function startPdfPhase(code) {
+  const now = await getServerNow();
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta) throw new Error("Sala não encontrada.");
+  if (!meta.pdfUrl) throw new Error("Anexe um PDF antes de iniciar a atividade.");
+  if (!Number(meta.pdfQuestionCount)) throw new Error("Informe a quantidade de respostas da atividade.");
+
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "pdfAnswering",
+    phaseEndsAt: now + Number(meta.pdfAnswerSeconds || 1800) * 1000,
+    currentIndex: -1,
+    currentQuestionId: "",
+    updatedAt: now
+  });
+}
+
+export async function submitPdfAnswers(code, playerId, answers) {
+  if (!playerId) throw new Error("Sessão indisponível.");
+  const responseRef = ref(db, `rooms/${code}/pdfResponses/${playerId}`);
+  const existing = await get(responseRef);
+  if (existing.exists()) throw new Error("Suas respostas já foram enviadas.");
+  await set(responseRef, {
+    answers,
+    submittedAt: serverTimestamp()
+  });
+}
+
+export async function finishPdfPhase(code) {
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta || meta.phase !== "pdfAnswering") return;
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "pdfResult",
+    phaseEndsAt: 0,
+    updatedAt: await getServerNow()
   });
 }
 
@@ -283,7 +356,7 @@ export async function finishVoting(code) {
   const responses = responsesSnap.val() || {};
   const votes = votesSnap.val() || {};
   const players = playersSnap.val() || {};
-  const onlineCount = Object.values(players).filter((p) => p?.online).length;
+  const onlineCount = Object.values(players).filter((player) => player?.online).length;
   const threshold = Math.max(1, Math.ceil(onlineCount / 2));
 
   if (meta.scoringEnabled) {
@@ -311,7 +384,7 @@ export async function goToNextQuestion(code) {
   const orderValue = orderSnap.val() || [];
   const order = Array.isArray(orderValue)
     ? orderValue
-    : Object.keys(orderValue).sort((a, b) => Number(a) - Number(b)).map((k) => orderValue[k]);
+    : Object.keys(orderValue).sort((a, b) => Number(a) - Number(b)).map((key) => orderValue[key]);
   const nextIndex = Number(meta.currentIndex) + 1;
   const now = await getServerNow();
 
@@ -353,6 +426,9 @@ export function listenVotes(code, questionId, callback) {
 export function listenResponses(code, questionId, callback) {
   return onValue(ref(db, `rooms/${code}/responses/${questionId}`), (snap) => callback(snap.val() || {}));
 }
+export function listenPdfResponses(code, callback) {
+  return onValue(ref(db, `rooms/${code}/pdfResponses`), (snap) => callback(snap.val() || {}));
+}
 
 export async function getQuestion(code, qid) {
   return (await get(ref(db, `rooms/${code}/questions/${qid}`))).val();
@@ -368,4 +444,10 @@ export async function getAllResponses(code, qid) {
 }
 export async function getAllVotes(code, qid) {
   return (await get(ref(db, `rooms/${code}/votes/${qid}`))).val() || {};
+}
+export async function getMyPdfResponse(code, playerId) {
+  return (await get(ref(db, `rooms/${code}/pdfResponses/${playerId}`))).val();
+}
+export async function getAllPdfResponses(code) {
+  return (await get(ref(db, `rooms/${code}/pdfResponses`))).val() || {};
 }

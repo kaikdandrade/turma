@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
-  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css?v=20260819-5">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -33,11 +33,11 @@
         <div class="arena-heading">
           <span class="eyebrow">QLASH ARENA</span>
           <h1>Entre na partida.</h1>
-          <p>Escolha entre entrar em uma sala existente ou criar uma nova.</p>
+          <p>Entre com um código ou crie sua própria sala.</p>
         </div>
 
         <section class="entry-card panel">
-          <div id="authPromptArea" class="auth-prompt"></div>
+          <div id="entryGoogleArea" class="entry-google-area"></div>
 
           <div class="tabs tabs-large" role="tablist" aria-label="Entrar ou criar sala">
             <button class="tab active" data-home-tab="join" type="button">Entrar em sala</button>
@@ -45,12 +45,11 @@
           </div>
 
           <div id="joinPanel" class="tab-panel active">
-            <div class="form-heading">
+            <div class="form-heading simple-heading">
               <div>
                 <span class="kicker">ENTRAR</span>
                 <h2 id="joinPanelTitle">Use o código da sala</h2>
               </div>
-              <span class="pill">Google opcional</span>
             </div>
             <form id="joinForm" class="form-stack form-stack-room">
               <label class="field-group">
@@ -59,20 +58,18 @@
               </label>
               <label class="field-group">
                 <span>Seu apelido</span>
-                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Como você quer aparecer?" required>
+                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Estudante07" required>
               </label>
               <button class="btn btn-primary btn-block btn-large" type="submit">Entrar na sala</button>
-              <p id="joinIdentityHint" class="helper"></p>
             </form>
           </div>
 
           <div id="createPanel" class="tab-panel">
-            <div class="form-heading">
+            <div class="form-heading simple-heading">
               <div>
                 <span class="kicker">CRIAR</span>
                 <h2>Monte uma nova sala</h2>
               </div>
-              <span class="pill pill-google">Google obrigatório</span>
             </div>
             <form id="createForm" class="form-stack form-stack-room">
               <label class="field-group">
@@ -81,10 +78,9 @@
               </label>
               <label class="field-group">
                 <span>Seu apelido</span>
-                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Kaik" required>
+                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Estudante07" required>
               </label>
               <button id="createRoomButton" class="btn btn-primary btn-block btn-large" type="submit">Criar sala</button>
-              <p id="createIdentityHint" class="helper"></p>
             </form>
           </div>
         </section>
@@ -99,7 +95,13 @@
         </div>
         <div class="room-toolbar-code">
           <span>Código</span>
-          <strong id="roomCodeLabel">------</strong>
+          <div class="room-code-display">
+            <strong id="roomCodeLabel" aria-label="Código oculto"></strong>
+            <button id="toggleRoomCodeButton" class="icon-button" type="button" aria-label="Mostrar código da sala" title="Mostrar código">
+              <svg id="roomCodeEyeOpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>
+              <svg id="roomCodeEyeOff" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M3 3l18 18"></path><path d="M10.6 6.1A10.7 10.7 0 0 1 12 6c6 0 9.5 6 9.5 6a15.7 15.7 0 0 1-2.1 2.8M6.2 6.2C3.8 8 2.5 12 2.5 12s3.5 6 9.5 6c1.4 0 2.6-.3 3.7-.7"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+            </button>
+          </div>
         </div>
         <div class="room-toolbar-actions">
           <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
@@ -115,7 +117,7 @@
               <span class="kicker">PARTICIPANTES</span>
               <h2>Jogadores na sala</h2>
             </div>
-            <strong id="playerCountLabel" class="player-count">0/0</strong>
+            <strong id="playerCountLabel" class="player-count">0/10</strong>
           </div>
           <div id="playerList" class="player-list"></div>
         </aside>
@@ -144,52 +146,88 @@
           <input id="settingsRoomName" maxlength="40" required>
         </label>
 
-        <label class="field-group">
-          <span>Máximo de jogadores</span>
-          <input id="settingsMaxPlayers" type="number" min="2" max="10" required>
-        </label>
+        <section class="settings-section">
+          <div class="settings-section-heading">
+            <strong>Formato da atividade</strong>
+          </div>
+          <div class="activity-mode-grid">
+            <label class="mode-card" for="activityModeCollaborative">
+              <input id="activityModeCollaborative" name="activityMode" type="radio" value="collaborative">
+              <div><strong>Questões criadas na sala</strong><span>Os jogadores escrevem as perguntas antes da gincana.</span></div>
+            </label>
+            <label class="mode-card" for="activityModePdf">
+              <input id="activityModePdf" name="activityMode" type="radio" value="pdf">
+              <div><strong>Atividade em PDF</strong><span>O dono envia um PDF e todos respondem a mesma atividade.</span></div>
+            </label>
+          </div>
+        </section>
 
-        <div class="timer-setting-row">
-          <label class="switch-card compact-switch" for="useCreationTimer">
-            <div><strong>Cronômetro de criação</strong><span>Limitar o tempo para escrever questões.</span></div>
-            <input id="useCreationTimer" type="checkbox">
-          </label>
-          <label class="field-group timer-value-field">
-            <span>Tempo</span>
-            <div class="input-suffix">
-              <input id="settingsCreationSeconds" type="number" min="15" max="300" step="5" required>
-              <span>s</span>
-            </div>
-          </label>
+        <div id="collaborativeSettings" class="settings-mode-panel">
+          <div class="timer-setting-row">
+            <label class="switch-card compact-switch" for="useCreationTimer">
+              <div><strong>Cronômetro de criação</strong><span>Limitar o tempo para escrever questões.</span></div>
+              <input id="useCreationTimer" type="checkbox">
+            </label>
+            <label class="field-group timer-value-field">
+              <span>Tempo</span>
+              <div class="input-suffix">
+                <input id="settingsCreationSeconds" type="number" min="15" max="300" step="5" required>
+                <span>s</span>
+              </div>
+            </label>
+          </div>
+
+          <div class="timer-setting-row">
+            <label class="switch-card compact-switch" for="useAnswerTimer">
+              <div><strong>Cronômetro de resposta</strong><span>Limitar o tempo de cada questão.</span></div>
+              <input id="useAnswerTimer" type="checkbox">
+            </label>
+            <label class="field-group timer-value-field">
+              <span>Tempo</span>
+              <div class="input-suffix">
+                <input id="settingsAnswerSeconds" type="number" min="5" max="180" step="5" required>
+                <span>s</span>
+              </div>
+            </label>
+          </div>
+
+          <div class="settings-options">
+            <label class="switch-card" for="allowMultiple">
+              <div><strong>Múltipla escolha</strong><span>Permitir questões com alternativas.</span></div>
+              <input id="allowMultiple" type="checkbox">
+            </label>
+            <label class="switch-card" for="allowDiscursive">
+              <div><strong>Discursiva</strong><span>Permitir respostas abertas e votação.</span></div>
+              <input id="allowDiscursive" type="checkbox">
+            </label>
+            <label class="switch-card" for="scoringEnabled">
+              <div><strong>Pontuação</strong><span>Somar pontos por respostas válidas.</span></div>
+              <input id="scoringEnabled" type="checkbox">
+            </label>
+          </div>
         </div>
 
-        <div class="timer-setting-row">
-          <label class="switch-card compact-switch" for="useAnswerTimer">
-            <div><strong>Cronômetro de resposta</strong><span>Limitar o tempo de cada questão.</span></div>
-            <input id="useAnswerTimer" type="checkbox">
+        <div id="pdfSettings" class="settings-mode-panel" hidden>
+          <label class="field-group">
+            <span>Arquivo PDF</span>
+            <input id="pdfFileInput" type="file" accept="application/pdf,.pdf">
           </label>
-          <label class="field-group timer-value-field">
-            <span>Tempo</span>
-            <div class="input-suffix">
-              <input id="settingsAnswerSeconds" type="number" min="5" max="180" step="5" required>
-              <span>s</span>
-            </div>
-          </label>
-        </div>
+          <div id="currentPdfInfo" class="file-status">Nenhum PDF anexado.</div>
 
-        <div class="settings-options">
-          <label class="switch-card" for="allowMultiple">
-            <div><strong>Múltipla escolha</strong><span>Permitir questões com alternativas.</span></div>
-            <input id="allowMultiple" type="checkbox">
-          </label>
-          <label class="switch-card" for="allowDiscursive">
-            <div><strong>Discursiva</strong><span>Permitir respostas abertas e votação.</span></div>
-            <input id="allowDiscursive" type="checkbox">
-          </label>
-          <label class="switch-card" for="scoringEnabled">
-            <div><strong>Pontuação</strong><span>Somar pontos por respostas válidas.</span></div>
-            <input id="scoringEnabled" type="checkbox">
-          </label>
+          <div class="form-grid two">
+            <label class="field-group">
+              <span>Quantidade total de respostas</span>
+              <input id="pdfQuestionCount" type="number" min="1" max="100" value="7" required>
+            </label>
+            <label class="field-group">
+              <span>Tempo para responder</span>
+              <div class="input-suffix">
+                <input id="pdfAnswerMinutes" type="number" min="1" max="180" value="30" required>
+                <span>min</span>
+              </div>
+            </label>
+          </div>
+          <p class="settings-note">Conte também as subquestões. Se o PDF tiver 5 questões e duas delas tiverem uma subquestão adicional, configure 7 respostas.</p>
         </div>
       </div>
 
@@ -209,6 +247,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260819-4"></script>
+  <script type="module" src="./js/arena.js?v=20260819-5"></script>
 </body>
 </html>

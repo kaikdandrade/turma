@@ -544,3 +544,190 @@ input:disabled {
 @media (max-width: 620px) {
   .timer-setting-row { grid-template-columns: 1fr; }
 }
+
+/* Revision 5: landing flow, entry forms, hidden room code and PDF activity */
+.landing-hero {
+  grid-template-columns: minmax(0, 1.08fr) minmax(360px, .92fr);
+  grid-template-areas:
+    "headline visual"
+    "details visual";
+  align-items: center;
+  row-gap: 12px;
+}
+.landing-hero-heading { grid-area: headline; align-self: end; }
+.landing-hero-heading h1 {
+  margin: 14px 0 0;
+  max-width: 760px;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: clamp(3.25rem, 6vw, 5.75rem);
+  line-height: .94;
+  letter-spacing: -.045em;
+}
+.landing-hero-details { grid-area: details; align-self: start; }
+.landing-hero-details > p {
+  max-width: 680px;
+  margin: 0;
+  color: #bfd7ff;
+  font-size: 1.04rem;
+  line-height: 1.72;
+}
+.landing-hero-visual { grid-area: visual; }
+
+.entry-google-area { margin-bottom: 16px; }
+.entry-google-area[hidden] { display: none; }
+.entry-google-area .google-button { width: 100%; min-height: 52px; }
+.tab.locked { opacity: .5; }
+.tab.locked:hover { background: rgba(255,255,255,.035); }
+.simple-heading { margin-bottom: 16px; }
+
+.room-code-display { display: flex; align-items: center; gap: 9px; margin-top: 3px; }
+#roomCodeLabel {
+  min-height: 27px;
+  min-width: 100px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: 1.25rem;
+  letter-spacing: .08em;
+}
+.code-dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: #dff7ff;
+  box-shadow: 0 0 0 3px rgba(95, 230, 248, .06);
+}
+.icon-button {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  padding: 7px;
+  display: grid;
+  place-items: center;
+  color: #dff7ff;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 11px;
+  background: rgba(255,255,255,.055);
+  cursor: pointer;
+}
+.icon-button:hover { background: rgba(255,255,255,.1); }
+.icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.settings-dialog { width: min(720px, calc(100% - 24px)); }
+.settings-section { display: grid; gap: 10px; }
+.settings-section-heading { color: #e8f6ff; font-size: .82rem; }
+.activity-mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 15px;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.065);
+  cursor: pointer;
+}
+.mode-card:has(input:checked) { border-color: rgba(85, 234, 247, .38); background: rgba(18, 223, 242, .07); }
+.mode-card input { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 2px; }
+.mode-card strong { display: block; font-size: .82rem; }
+.mode-card span { display: block; margin-top: 4px; color: #8fb3e8; font-size: .7rem; line-height: 1.45; }
+.settings-mode-panel { display: grid; gap: 14px; }
+.settings-mode-panel[hidden] { display: none; }
+.file-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  color: #a8c8f3;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.06);
+  font-size: .75rem;
+}
+.file-status strong { color: #eefaff; }
+.file-status a { color: #9cf5ff; font-weight: 800; }
+.settings-note { margin: 0; color: #91b3e4; font-size: .72rem; line-height: 1.5; }
+input[type="file"] { padding: 10px; }
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #061c4b;
+  background: #9af7ff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.pdf-activity-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr);
+  gap: 16px;
+  align-items: start;
+}
+.pdf-viewer-card,
+.pdf-answer-card,
+.pdf-result-wrap {
+  border-radius: 20px;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.065);
+}
+.pdf-viewer-card { overflow: hidden; }
+.pdf-viewer-head,
+.pdf-answer-head,
+.pdf-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(255,255,255,.065);
+}
+.pdf-viewer-head strong { display: block; margin-top: 4px; font-size: .82rem; }
+.pdf-frame { width: 100%; height: min(68vh, 720px); min-height: 520px; border: 0; background: #e9eef7; }
+.pdf-answer-card { padding-bottom: 14px; max-height: min(76vh, 790px); overflow: hidden; }
+.pdf-answer-head { border-bottom: 1px solid rgba(255,255,255,.065); }
+.pdf-answer-head h2,
+.pdf-result-header h2 { margin: 4px 0 0; font-family: "Baloo 2", Inter, sans-serif; font-size: 1.25rem; }
+.pdf-answer-list { display: grid; gap: 10px; padding: 14px; max-height: min(59vh, 620px); overflow-y: auto; }
+.pdf-answer-field textarea { min-height: 72px; }
+.pdf-finish-button { width: calc(100% - 28px); margin: 0 14px; }
+.pdf-result-wrap { padding-bottom: 18px; }
+.pdf-result-questions { display: grid; gap: 12px; padding: 16px; }
+.pdf-result-question { padding: 14px; border-radius: 16px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); }
+.pdf-result-question h3 { margin: 0 0 10px; font-size: .94rem; }
+.pdf-result-list { display: grid; gap: 8px; }
+.pdf-result-answer { padding: 10px 11px; border-radius: 12px; background: rgba(2,19,59,.45); }
+.pdf-result-answer strong { display: block; color: #9cf5ff; font-size: .75rem; }
+.pdf-result-answer p { margin: 5px 0 0; color: #dbeeff; line-height: 1.5; white-space: pre-wrap; font-size: .8rem; }
+.pdf-result-wrap > .answer-footer { padding: 0 16px; }
+
+@media (max-width: 980px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "headline"
+      "visual"
+      "details";
+    gap: 22px;
+    text-align: center;
+  }
+  .landing-hero-heading { align-self: auto; }
+  .landing-hero-details { align-self: auto; }
+  .landing-hero-details > p { margin-inline: auto; }
+  .landing-hero-visual { order: initial; }
+  .hero-actions, .hero-proof { justify-content: center; }
+  .pdf-activity-layout { grid-template-columns: 1fr; }
+  .pdf-frame { height: 58vh; min-height: 430px; }
+}
+
+@media (max-width: 620px) {
+  .activity-mode-grid { grid-template-columns: 1fr; }
+  .file-status { align-items: flex-start; flex-direction: column; }
+  .pdf-viewer-head, .pdf-answer-head, .pdf-result-header { align-items: flex-start; flex-direction: column; }
+  .pdf-frame { min-height: 390px; }
+}
+.pdf-submitted-state { margin: 14px; }

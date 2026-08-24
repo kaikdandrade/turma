@@ -16,7 +16,9 @@ import {
   setupPresence,
   clearPresenceListener,
   updateRoomSettings,
+  uploadRoomPdf,
   submitQuestion,
+  startGame,
   startCreationPhase,
   finalizeCreationPhase,
   submitAnswer,
@@ -34,7 +36,10 @@ import {
   getMyResponse,
   getAnswerKey,
   getAllResponses,
-  getAllVotes
+  getAllVotes,
+  submitPdfAnswers,
+  finishPdfPhase,
+  getAllPdfResponses
 } from "./room-service.js";
 import {
   LETTERS,
@@ -68,6 +73,7 @@ const state = {
   responseUnsub: null,
   liveVotes: {},
   liveResponses: {},
+  roomCodeVisible: false,
   finalizeLock: false
 };
 
@@ -83,6 +89,9 @@ function guestStorageKey() {
 }
 function roomPlayerStorageKey(code) {
   return `qlash:roomPlayer:${code}`;
+}
+function pdfSubmittedStorageKey(code, playerId) {
+  return `qlash:pdfSubmitted:${code}:${playerId}`;
 }
 function getOrCreateGuestId() {
   let guestId = localStorage.getItem(guestStorageKey());
@@ -108,7 +117,7 @@ function toast(message, type = "") {
   el.className = `toast ${type}`;
   el.textContent = message;
   $("#toastContainer").append(el);
-  setTimeout(() => el.remove(), 4200);
+  setTimeout(() => el.remove(), 2300);
 }
 
 function setBusy(button, busy, text = "Processando...") {
@@ -212,44 +221,37 @@ function renderAuth() {
         return;
       }
       await signOut(auth);
-      toast("Sessão Google encerrada.");
     });
   }
 
-  const prompt = $("#authPromptArea");
-  if (prompt) {
+  const entryGoogleArea = $("#entryGoogleArea");
+  if (entryGoogleArea) {
     if (googleConnected) {
-      prompt.innerHTML = `
-        <div class="auth-prompt-copy">
-          <strong>Conta Google conectada</strong>
-          <span>Você pode criar salas. O apelido continua sendo escolhido separadamente.</span>
-        </div>
-        <span class="status-chip green">Conectado</span>`;
+      entryGoogleArea.innerHTML = "";
+      entryGoogleArea.hidden = true;
     } else {
-      prompt.innerHTML = `
-        <div class="auth-prompt-copy">
-          <strong>Quer criar uma sala?</strong>
-          <span>O Google é obrigatório apenas para quem cria. Para entrar em uma sala, basta apelido e código.</span>
-        </div>
-        ${googleButtonMarkup("googleLoginPrompt")}`;
-      $("#googleLoginPrompt")?.addEventListener("click", handleGoogleLogin);
+      entryGoogleArea.hidden = false;
+      entryGoogleArea.innerHTML = googleButtonMarkup("googleLoginEntry", "Entrar com Google");
+      $("#googleLoginEntry")?.addEventListener("click", handleGoogleLogin);
     }
   }
 
-  $("#joinIdentityHint").textContent = googleConnected
-    ? "Sua conta Google está conectada; o apelido da sala continua obrigatório."
-    : "Para entrar não é necessário fazer login com Google.";
-  $("#createIdentityHint").textContent = googleConnected
-    ? "Conta Google conectada. Agora escolha o nome da sala e seu apelido."
-    : "Faça login com Google no botão acima para liberar a criação de sala.";
+  const createTab = $('[data-home-tab="create"]');
+  if (createTab) {
+    createTab.classList.toggle("locked", !googleConnected);
+    createTab.setAttribute("aria-disabled", String(!googleConnected));
+  }
 
-  const createButton = $("#createRoomButton");
-  if (createButton) createButton.disabled = !googleConnected;
+  if (!googleConnected && $("#createPanel")?.classList.contains("active")) activateJoinTab();
 }
 
 function bindHomeTabs() {
   $$('[data-home-tab]').forEach((button) => button.addEventListener("click", () => {
     const tab = button.dataset.homeTab;
+    if (tab === "create" && !isGoogleUser(state.user)) {
+      toast("Apenas usuários cadastrados podem criar salas.", "error");
+      return;
+    }
     $$('[data-home-tab]').forEach((item) => item.classList.toggle("active", item === button));
     $("#joinPanel").classList.toggle("active", tab === "join");
     $("#createPanel").classList.toggle("active", tab === "create");
@@ -286,6 +288,7 @@ function showHome() {
   state.scores = {};
   state.questions = {};
   state.phaseRenderKey = "";
+  state.roomCodeVisible = false;
   stopTimer();
   homeView.classList.add("active");
   roomView.classList.remove("active");
@@ -295,6 +298,8 @@ function showHome() {
 
 async function enterRoom(code) {
   state.roomCode = code;
+  state.roomCodeVisible = false;
+  renderRoomCode();
   homeView.classList.remove("active");
   roomView.classList.add("active");
   history.replaceState({}, "", buildInviteUrl(code));
@@ -308,7 +313,7 @@ function setupRoomListeners(code) {
 
   state.unsubs.push(listenRoomMeta(code, async (meta) => {
     state.meta = meta;
-    $("#roomCodeLabel").textContent = code;
+    renderRoomCode();
     $("#roomNameLabel").textContent = meta?.roomName || "Sala";
     const settingsButton = $("#openSettingsButton");
     if (settingsButton) settingsButton.hidden = !(isOwner() && meta?.phase === "lobby");
@@ -348,7 +353,7 @@ function orderedPlayers() {
 
 function renderPlayerList() {
   const online = onlinePlayers().length;
-  $("#playerCountLabel").textContent = `${online}/${state.meta?.maxPlayers || 10}`;
+  $("#playerCountLabel").textContent = `${online}/10`;
   const rows = orderedPlayers().map((player, index) => {
     const isMe = player.uid === state.playerId;
     const isOwnerPlayer = player.uid === state.meta?.ownerPlayerId;
@@ -360,15 +365,35 @@ function renderPlayerList() {
             <div class="player-name">${index + 1}. ${escapeHtml(player.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
             <div class="player-extra">
               ${isOwnerPlayer ? '<span class="mini-badge">Dono</span>' : ""}
-              ${player.google ? '<span class="mini-badge">Google</span>' : ""}
               ${!player.online ? '<span class="mini-badge">Offline</span>' : ""}
             </div>
           </div>
         </div>
-        <div class="player-score">${state.meta?.scoringEnabled ? `${player.score} pts` : "sem pontos"}</div>
+        <div class="player-score">${state.meta?.activityMode === "pdf" ? "atividade" : (state.meta?.scoringEnabled ? `${player.score} pts` : "sem pontos")}</div>
       </div>`;
   }).join("");
   playerList.innerHTML = rows || '<div class="empty-note">Nenhum jogador na sala.</div>';
+}
+
+function renderRoomCode() {
+  const label = $("#roomCodeLabel");
+  if (!label) return;
+  if (state.roomCodeVisible) {
+    label.textContent = state.roomCode || "------";
+    label.setAttribute("aria-label", `Código da sala ${state.roomCode || ""}`);
+  } else {
+    label.innerHTML = Array.from({ length: 6 }, () => '<span class="code-dot"></span>').join("");
+    label.setAttribute("aria-label", "Código da sala oculto");
+  }
+  const eyeOpen = $("#roomCodeEyeOpen");
+  const eyeOff = $("#roomCodeEyeOff");
+  if (eyeOpen) eyeOpen.hidden = state.roomCodeVisible;
+  if (eyeOff) eyeOff.hidden = !state.roomCodeVisible;
+  const toggle = $("#toggleRoomCodeButton");
+  if (toggle) {
+    toggle.setAttribute("aria-label", state.roomCodeVisible ? "Ocultar código da sala" : "Mostrar código da sala");
+    toggle.title = state.roomCodeVisible ? "Ocultar código" : "Mostrar código";
+  }
 }
 
 function renderPhaseHeader() {
@@ -379,10 +404,15 @@ function renderPhaseHeader() {
     answering: ["Responda antes do tempo acabar", "Questão em andamento"],
     voting: ["Discuta as respostas e vote contra o que estiver errado", "Discussão discursiva"],
     result: ["Confira como ficou a rodada", "Resultado da questão"],
-    finished: ["Partida encerrada", "Resultado final"]
+    finished: ["Partida encerrada", "Resultado final"],
+    pdfAnswering: ["Atividade em PDF", "Resolva e envie suas respostas"],
+    pdfResult: ["Atividade encerrada", "Respostas da atividade"]
   };
   const [small, title] = labels[state.meta.phase] || ["Qlash", "Sala"];
-  const showTimer = (state.meta.phase === "creating" && state.meta.useCreationTimer !== false) || (state.meta.phase === "answering" && state.meta.useAnswerTimer !== false);
+  const showTimer =
+    (state.meta.phase === "creating" && state.meta.useCreationTimer !== false) ||
+    (state.meta.phase === "answering" && state.meta.useAnswerTimer !== false) ||
+    state.meta.phase === "pdfAnswering";
   phaseHeader.innerHTML = `
     <div class="phase-title"><small>${small}</small><strong>${escapeHtml(state.meta.roomName || "Sala")} · ${title}</strong></div>
     ${showTimer ? '<div id="phaseTimer" class="timer">00:00</div>' : ""}
@@ -407,6 +437,7 @@ function startTimer() {
       try {
         if (state.meta.phase === "creating") await finalizeCreationPhase(state.roomCode);
         else if (state.meta.phase === "answering") await finishAnswerPhase(state.roomCode);
+        else if (state.meta.phase === "pdfAnswering") await finishPdfPhase(state.roomCode);
       } catch (error) {
         toast(error.message || "Não foi possível avançar a fase.", "error");
       } finally {
@@ -442,33 +473,41 @@ async function renderPhase(force = false) {
     case "voting": await renderVoting(); break;
     case "result": await renderResult(); break;
     case "finished": renderFinished(); break;
+    case "pdfAnswering": await renderPdfAnswering(); break;
+    case "pdfResult": await renderPdfResult(); break;
     default: renderLobby();
   }
 }
 
 function renderLobby() {
   const online = onlinePlayers().length;
+  const pdfMode = state.meta.activityMode === "pdf";
+  const activityLabel = pdfMode ? "Atividade em PDF" : questionModeLabel();
+  const timeLabel = pdfMode
+    ? `${Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800) / 60))} min`
+    : (state.meta.useCreationTimer !== false ? `${state.meta.creationSeconds}s para criar` : "Criação sem limite");
+
   gameContent.innerHTML = `
     <div class="center-state">
       <div class="center-state-inner">
         <div class="big-icon-brand">Q</div>
         <h2>${isOwner() ? "Sala pronta para começar" : "Você entrou na sala"}</h2>
-        <p>${isOwner() ? "Revise as configurações pelo botão no topo e inicie quando houver pelo menos 2 jogadores online." : "Aguarde o dono da sala iniciar a fase de criação de questões."}</p>
+        <p>${isOwner() ? "Revise as configurações e inicie quando a turma estiver pronta." : "Aguarde o dono da sala iniciar a atividade."}</p>
         <div class="settings-summary">
-          <div class="summary-item"><span>Criação</span><strong>${state.meta.useCreationTimer !== false ? `${state.meta.creationSeconds}s` : "Sem limite"}</strong></div>
-          <div class="summary-item"><span>Resposta</span><strong>${state.meta.useAnswerTimer !== false ? `${state.meta.answerSeconds}s` : "Sem limite"}</strong></div>
-          <div class="summary-item"><span>Questões</span><strong>${questionModeLabel()}</strong></div>
-          <div class="summary-item"><span>Pontuação</span><strong>${scoringLabel()}</strong></div>
+          <div class="summary-item"><span>Jogadores</span><strong>Até 10</strong></div>
+          <div class="summary-item"><span>Formato</span><strong>${escapeHtml(activityLabel)}</strong></div>
+          <div class="summary-item"><span>Tempo</span><strong>${escapeHtml(timeLabel)}</strong></div>
+          <div class="summary-item"><span>${pdfMode ? "Respostas" : "Pontuação"}</span><strong>${pdfMode ? Number(state.meta.pdfQuestionCount || 0) : scoringLabel()}</strong></div>
         </div>
         <div class="owner-actions">
-          ${isOwner() ? `<button id="startGameButton" class="btn btn-primary btn-large" ${online < 2 ? "disabled" : ""}>Iniciar partida</button>` : '<span class="status-chip green">Aguardando o dono iniciar</span>'}
+          ${isOwner() ? `<button id="startGameButton" class="btn btn-primary btn-large" ${online < 2 ? "disabled" : ""}>Iniciar atividade</button>` : '<span class="status-chip green">Aguardando o dono iniciar</span>'}
         </div>
       </div>
     </div>`;
 
   $("#startGameButton")?.addEventListener("click", async (event) => {
     setBusy(event.currentTarget, true, "Iniciando...");
-    try { await startCreationPhase(state.roomCode); }
+    try { await startGame(state.roomCode); }
     catch (error) { toast(error.message, "error"); setBusy(event.currentTarget, false); }
   });
 }
@@ -476,7 +515,9 @@ function renderLobby() {
 function populateSettingsDialog() {
   if (!state.meta) return;
   $("#settingsRoomName").value = state.meta.roomName || "";
-  $("#settingsMaxPlayers").value = state.meta.maxPlayers ?? 10;
+  const mode = state.meta.activityMode === "pdf" ? "pdf" : "collaborative";
+  $("#activityModePdf").checked = mode === "pdf";
+  $("#activityModeCollaborative").checked = mode === "collaborative";
   $("#useCreationTimer").checked = state.meta.useCreationTimer !== false;
   $("#settingsCreationSeconds").value = state.meta.creationSeconds ?? 60;
   $("#useAnswerTimer").checked = state.meta.useAnswerTimer !== false;
@@ -484,7 +525,12 @@ function populateSettingsDialog() {
   $("#allowMultiple").checked = Boolean(state.meta.allowMultiple);
   $("#allowDiscursive").checked = Boolean(state.meta.allowDiscursive);
   $("#scoringEnabled").checked = Boolean(state.meta.scoringEnabled);
+  $("#pdfQuestionCount").value = state.meta.pdfQuestionCount ?? 7;
+  $("#pdfAnswerMinutes").value = Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800) / 60));
+  $("#pdfFileInput").value = "";
+  renderCurrentPdfInfo();
   syncTimerFields();
+  syncSettingsMode();
 }
 
 function syncTimerFields() {
@@ -492,6 +538,28 @@ function syncTimerFields() {
   const answerInput = $("#settingsAnswerSeconds");
   if (creationInput) creationInput.disabled = !$("#useCreationTimer").checked;
   if (answerInput) answerInput.disabled = !$("#useAnswerTimer").checked;
+}
+
+function selectedActivityMode() {
+  return $("#activityModePdf")?.checked ? "pdf" : "collaborative";
+}
+
+function syncSettingsMode() {
+  const pdfMode = selectedActivityMode() === "pdf";
+  const collaborative = $("#collaborativeSettings");
+  const pdf = $("#pdfSettings");
+  if (collaborative) collaborative.hidden = pdfMode;
+  if (pdf) pdf.hidden = !pdfMode;
+}
+
+function renderCurrentPdfInfo() {
+  const box = $("#currentPdfInfo");
+  if (!box) return;
+  if (state.meta?.pdfUrl) {
+    box.innerHTML = `<span>PDF atual: <strong>${escapeHtml(state.meta.pdfName || "atividade.pdf")}</strong></span><a href="${escapeHtml(state.meta.pdfUrl)}" target="_blank" rel="noopener">Abrir PDF</a>`;
+  } else {
+    box.textContent = "Nenhum PDF anexado.";
+  }
 }
 
 function openSettingsDialog() {
@@ -515,35 +583,63 @@ function bindSettingsDialog() {
   });
   $("#useCreationTimer")?.addEventListener("change", syncTimerFields);
   $("#useAnswerTimer")?.addEventListener("change", syncTimerFields);
+  $$('input[name="activityMode"]').forEach((input) => input.addEventListener("change", syncSettingsMode));
 
   $("#settingsForm")?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const activityMode = selectedActivityMode();
     const allowMultiple = $("#allowMultiple").checked;
     const allowDiscursive = $("#allowDiscursive").checked;
-    if (!allowMultiple && !allowDiscursive) return toast("Ative pelo menos um tipo de questão.", "error");
+    if (activityMode === "collaborative" && !allowMultiple && !allowDiscursive) return toast("Ative pelo menos um tipo de questão.", "error");
 
-    const patch = {
-      roomName: cleanRoomName($("#settingsRoomName").value),
-      maxPlayers: clampNumber($("#settingsMaxPlayers").value, 2, 10, 10),
-      useCreationTimer: $("#useCreationTimer").checked,
-      creationSeconds: clampNumber($("#settingsCreationSeconds").value, 15, 300, 60),
-      useAnswerTimer: $("#useAnswerTimer").checked,
-      answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 180, 30),
-      allowMultiple,
-      allowDiscursive,
-      scoringEnabled: $("#scoringEnabled").checked
-    };
-
-    if (patch.roomName.length < 3) return toast("O nome da sala precisa ter pelo menos 3 caracteres.", "error");
+    const roomName = cleanRoomName($("#settingsRoomName").value);
+    if (roomName.length < 3) return toast("O nome da sala precisa ter pelo menos 3 caracteres.", "error");
 
     const button = event.submitter;
-    setBusy(button, true, "Salvando...");
+    setBusy(button, true, activityMode === "pdf" ? "Salvando PDF..." : "Salvando...");
     try {
+      let pdfData = {
+        pdfUrl: state.meta.pdfUrl || "",
+        pdfName: state.meta.pdfName || "",
+        pdfStoragePath: state.meta.pdfStoragePath || ""
+      };
+
+      if (activityMode === "pdf") {
+        const selectedFile = $("#pdfFileInput").files?.[0];
+        if (selectedFile) {
+          const uploaded = await uploadRoomPdf(state.roomCode, selectedFile);
+          pdfData = {
+            pdfUrl: uploaded.url,
+            pdfName: uploaded.name,
+            pdfStoragePath: uploaded.path
+          };
+        }
+        if (!pdfData.pdfUrl) throw new Error("Anexe um arquivo PDF antes de salvar este modo.");
+      }
+
+      const patch = {
+        roomName,
+        activityMode,
+        useCreationTimer: $("#useCreationTimer").checked,
+        creationSeconds: clampNumber($("#settingsCreationSeconds").value, 15, 300, 60),
+        useAnswerTimer: $("#useAnswerTimer").checked,
+        answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 180, 30),
+        allowMultiple,
+        allowDiscursive,
+        scoringEnabled: activityMode === "collaborative" ? $("#scoringEnabled").checked : false,
+        pdfQuestionCount: clampNumber($("#pdfQuestionCount").value, 1, 100, 7),
+        pdfAnswerSeconds: clampNumber(Number($("#pdfAnswerMinutes").value) * 60, 60, 10800, 1800),
+        ...pdfData
+      };
+
       await updateRoomSettings(state.roomCode, patch);
       closeSettingsDialog();
       toast("Configurações atualizadas.", "success");
     } catch (error) {
-      toast(error.message || "Não foi possível salvar as configurações.", "error");
+      const storageMessage = String(error?.code || "").startsWith("storage/")
+        ? "Não foi possível enviar o PDF. Verifique se o Firebase Storage está habilitado para o projeto."
+        : (error.message || "Não foi possível salvar as configurações.");
+      toast(storageMessage, "error");
     } finally {
       setBusy(button, false);
     }
@@ -901,6 +997,94 @@ async function renderResult() {
   });
 }
 
+async function renderPdfAnswering() {
+  const count = Math.max(1, Number(state.meta.pdfQuestionCount || 1));
+  const submitted = localStorage.getItem(pdfSubmittedStorageKey(state.roomCode, state.playerId)) === "1";
+  const answerFields = Array.from({ length: count }, (_, index) => `
+    <label class="pdf-answer-field">
+      <span>Resposta ${index + 1}</span>
+      <textarea data-pdf-answer="${index + 1}" maxlength="1200" rows="2" placeholder="Digite a resposta da questão ${index + 1}" required></textarea>
+    </label>`).join("");
+
+  gameContent.innerHTML = `
+    <div class="pdf-activity-layout">
+      <section class="pdf-viewer-card">
+        <div class="pdf-viewer-head">
+          <div><span class="kicker">ARQUIVO DA ATIVIDADE</span><strong>${escapeHtml(state.meta.pdfName || "atividade.pdf")}</strong></div>
+          <a class="btn btn-secondary btn-small" href="${escapeHtml(state.meta.pdfUrl)}" target="_blank" rel="noopener">Abrir em nova aba</a>
+        </div>
+        <iframe class="pdf-frame" src="${escapeHtml(state.meta.pdfUrl)}#toolbar=1&navpanes=0" title="Atividade em PDF"></iframe>
+      </section>
+      <section class="pdf-answer-card">
+        <div class="pdf-answer-head">
+          <div><span class="kicker">SUAS RESPOSTAS</span><h2>${count} campo${count === 1 ? "" : "s"}</h2></div>
+        </div>
+        ${submitted ? '<div class="submitted-state pdf-submitted-state">Suas respostas já foram enviadas. Aguarde o encerramento da atividade.</div>' : `<form id="pdfAnswerForm" class="pdf-answer-list">${answerFields}<button class="btn btn-primary btn-block" type="submit">Enviar respostas</button></form>`}
+        ${isOwner() ? '<button id="finishPdfButton" class="btn btn-secondary btn-block pdf-finish-button" type="button">Encerrar atividade agora</button>' : ""}
+      </section>
+    </div>`;
+
+  $("#pdfAnswerForm")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const answers = {};
+    const fields = $$('[data-pdf-answer]', event.currentTarget);
+    for (const field of fields) {
+      const value = field.value.trim();
+      if (!value) return toast(`Preencha a resposta ${field.dataset.pdfAnswer}.`, "error");
+      answers[field.dataset.pdfAnswer] = value;
+    }
+    const button = event.submitter;
+    setBusy(button, true, "Enviando...");
+    try {
+      await submitPdfAnswers(state.roomCode, state.playerId, answers);
+      localStorage.setItem(pdfSubmittedStorageKey(state.roomCode, state.playerId), "1");
+      toast("Respostas enviadas.", "success");
+      await renderPdfAnswering();
+    } catch (error) {
+      if (String(error?.message || "").includes("já foram enviadas")) {
+        localStorage.setItem(pdfSubmittedStorageKey(state.roomCode, state.playerId), "1");
+        await renderPdfAnswering();
+      }
+      toast(error.message || "Não foi possível enviar as respostas.", "error");
+      setBusy(button, false);
+    }
+  });
+
+  $("#finishPdfButton")?.addEventListener("click", async (event) => {
+    setBusy(event.currentTarget, true, "Encerrando...");
+    try { await finishPdfPhase(state.roomCode); }
+    catch (error) { toast(error.message || "Não foi possível encerrar a atividade.", "error"); setBusy(event.currentTarget, false); }
+  });
+}
+
+async function renderPdfResult() {
+  gameContent.innerHTML = $("#spinnerTemplate").innerHTML;
+  const responses = await getAllPdfResponses(state.roomCode);
+  const count = Math.max(1, Number(state.meta.pdfQuestionCount || 1));
+  const playerEntries = Object.entries(responses);
+
+  const sections = Array.from({ length: count }, (_, index) => {
+    const questionNumber = String(index + 1);
+    const answers = playerEntries.map(([uid, data]) => {
+      const answer = data?.answers?.[questionNumber] ?? data?.answers?.[Number(questionNumber)] ?? "";
+      return `<div class="pdf-result-answer"><strong>${escapeHtml(state.players[uid]?.nickname || "Jogador")}</strong><p>${escapeHtml(answer || "Sem resposta")}</p></div>`;
+    }).join("") || '<div class="empty-note">Nenhuma resposta enviada.</div>';
+    return `<section class="pdf-result-question"><h3>Questão ${questionNumber}</h3><div class="pdf-result-list">${answers}</div></section>`;
+  }).join("");
+
+  gameContent.innerHTML = `
+    <div class="pdf-result-wrap">
+      <div class="pdf-result-header">
+        <div><span class="kicker">ATIVIDADE ENCERRADA</span><h2>Respostas da turma</h2></div>
+        <a class="btn btn-secondary btn-small" href="${escapeHtml(state.meta.pdfUrl)}" target="_blank" rel="noopener">Reabrir PDF</a>
+      </div>
+      <div class="pdf-result-questions">${sections}</div>
+      <div class="answer-footer"><button id="leavePdfResultButton" class="btn btn-primary" type="button">Voltar para a arena</button></div>
+    </div>`;
+
+  $("#leavePdfResultButton")?.addEventListener("click", showHome);
+}
+
 function renderFinished() {
   const ranking = orderedPlayers();
   gameContent.innerHTML = `
@@ -936,7 +1120,7 @@ $("#joinCode").addEventListener("input", (event) => { event.target.value = norma
 $("#createForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!configLooksReady) return toast("Configure primeiro o arquivo js/firebase-config.js.", "error");
-  if (!isGoogleUser(state.user)) return toast("Faça login com Google para criar uma sala.", "error");
+  if (!isGoogleUser(state.user)) return toast("Apenas usuários cadastrados podem criar salas.", "error");
 
   const roomName = cleanRoomName($("#roomName").value);
   const nickname = cleanNickname($("#createNickname").value);
@@ -982,7 +1166,7 @@ $("#joinForm").addEventListener("submit", async (event) => {
 
 $("#copyCodeButton").addEventListener("click", async (event) => {
   event.preventDefault();
-  const code = normalizeCode($("#roomCodeLabel").textContent || state.roomCode || "");
+  const code = normalizeCode(state.roomCode || "");
   if (code.length !== 6) return toast("Código da sala indisponível.", "error");
   try {
     await copyPlainText(code);
@@ -994,7 +1178,7 @@ $("#copyCodeButton").addEventListener("click", async (event) => {
 
 $("#copyRoomLinkButton").addEventListener("click", async (event) => {
   event.preventDefault();
-  const code = normalizeCode($("#roomCodeLabel").textContent || state.roomCode || "");
+  const code = normalizeCode(state.roomCode || "");
   if (code.length !== 6) return toast("Código da sala indisponível.", "error");
   try {
     await copyPlainText(buildInviteUrl(code));
@@ -1002,6 +1186,11 @@ $("#copyRoomLinkButton").addEventListener("click", async (event) => {
   } catch {
     toast("Não foi possível copiar o link.", "error");
   }
+});
+
+$("#toggleRoomCodeButton")?.addEventListener("click", () => {
+  state.roomCodeVisible = !state.roomCodeVisible;
+  renderRoomCode();
 });
 
 bindHomeTabs();
