@@ -69,3 +69,13 @@ Qlashh/
 ## Observação de uso gratuito
 
 O projeto foi estruturado para não depender do Cloud Storage. PDFs são propositalmente limitados a 4 MB porque Base64 aumenta o volume transferido e o Realtime Database possui cotas de armazenamento e tráfego. Para uso acadêmico em grupos pequenos, mantenha os PDFs compactos e apague salas que não serão mais utilizadas.
+
+## Atualização v13
+
+- Links de convite agora exibem a opção **Entrar em outra sala**, que remove o código recebido pelo link e volta a mostrar o campo para digitar outro código.
+- Ao iniciar a atividade, todos entram em uma contagem regressiva sincronizada de **5, 4, 3, 2, 1, 0** antes do começo real.
+- Foram adicionados efeitos sonoros leves de interface e da contagem regressiva usando **Web Audio API**, sem arquivos de áudio externos e sem serviços pagos.
+- No modo PDF, o documento agora ocupa toda a largura disponível e os campos de resposta ficam abaixo dele.
+- As respostas do PDF são exibidas **uma por vez**, com navegação por Anterior, Próxima e pelos números das questões.
+- A lista **Jogadores na sala** não exibe mais o número de questões concluídas.
+- O projeto continua sem Firebase Storage. O PDF continua sendo compartilhado pelo Realtime Database conforme a versão anterior.
