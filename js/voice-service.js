@@ -37,6 +37,10 @@ export class QlashVoiceChat {
     this.playerId = "";
     this.nickname = "";
     this.localStream = null;
+    this.rawStream = null;
+    this.noiseContext = null;
+    this.noiseGateFrame = 0;
+    this.noiseNodes = null;
     this.active = false;
     this.micEnabled = true;
     this.participants = {};
@@ -53,6 +57,114 @@ export class QlashVoiceChat {
     this.audioContainer = null;
     this.speakingMonitors = new Map();
     this.analyserContext = null;
+  }
+
+  async createBaseNoiseSuppressedStream(rawStream) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return rawStream;
+
+    let context;
+    try {
+      context = new AudioContextClass({ latencyHint: "interactive" });
+      await context.resume?.();
+      if (context.state !== "running") {
+        await context.close?.().catch(() => {});
+        return rawStream;
+      }
+
+      const source = context.createMediaStreamSource(rawStream);
+      const highpass = context.createBiquadFilter();
+      highpass.type = "highpass";
+      highpass.frequency.value = 95;
+      highpass.Q.value = 0.72;
+
+      const lowpass = context.createBiquadFilter();
+      lowpass.type = "lowpass";
+      lowpass.frequency.value = 9000;
+      lowpass.Q.value = 0.55;
+
+      const compressor = context.createDynamicsCompressor();
+      compressor.threshold.value = -30;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 3.2;
+      compressor.attack.value = 0.004;
+      compressor.release.value = 0.22;
+
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.62;
+
+      const gate = context.createGain();
+      gate.gain.value = 0;
+      const destination = context.createMediaStreamDestination();
+
+      source.connect(highpass);
+      highpass.connect(lowpass);
+      lowpass.connect(compressor);
+      compressor.connect(analyser);
+      compressor.connect(gate);
+      gate.connect(destination);
+
+      const samples = new Float32Array(analyser.fftSize);
+      let gateOpen = false;
+      let quietSince = performance.now();
+      const OPEN_RMS = 0.016;
+      const CLOSE_RMS = 0.009;
+      const CLOSE_HOLD_MS = 190;
+
+      const tick = () => {
+        if (!this.noiseContext || this.noiseContext !== context) return;
+        analyser.getFloatTimeDomainData(samples);
+        let sum = 0;
+        for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+        const rms = Math.sqrt(sum / samples.length);
+        const now = performance.now();
+
+        if (gateOpen) {
+          if (rms < CLOSE_RMS) {
+            if (!quietSince) quietSince = now;
+            if (now - quietSince >= CLOSE_HOLD_MS) gateOpen = false;
+          } else {
+            quietSince = 0;
+          }
+        } else if (rms >= OPEN_RMS) {
+          gateOpen = true;
+          quietSince = 0;
+        }
+
+        const target = gateOpen ? 1 : 0;
+        gate.gain.setTargetAtTime(target, context.currentTime, gateOpen ? 0.012 : 0.045);
+        this.noiseGateFrame = requestAnimationFrame(tick);
+      };
+
+      this.noiseContext = context;
+      this.noiseNodes = { source, highpass, lowpass, compressor, analyser, gate, destination };
+      this.noiseGateFrame = requestAnimationFrame(tick);
+
+      const processed = destination.stream;
+      if (!processed.getAudioTracks().length) throw new Error("processed-audio-unavailable");
+      return processed;
+    } catch {
+      try { await context?.close?.(); } catch {}
+      this.noiseContext = null;
+      this.noiseNodes = null;
+      if (this.noiseGateFrame) cancelAnimationFrame(this.noiseGateFrame);
+      this.noiseGateFrame = 0;
+      return rawStream;
+    }
+  }
+
+  async stopBaseNoiseSuppressor() {
+    if (this.noiseGateFrame) cancelAnimationFrame(this.noiseGateFrame);
+    this.noiseGateFrame = 0;
+    if (this.noiseNodes) {
+      for (const node of Object.values(this.noiseNodes)) {
+        try { node?.disconnect?.(); } catch {}
+      }
+    }
+    this.noiseNodes = null;
+    try { await this.noiseContext?.close?.(); } catch {}
+    this.noiseContext = null;
   }
 
   snapshot() {
@@ -77,9 +189,9 @@ export class QlashVoiceChat {
       throw new Error("Este navegador não oferece suporte ao canal de voz do Qlashh.");
     }
 
-    let stream;
+    let rawStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
+      rawStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: { ideal: true },
           noiseSuppression: { ideal: true },
@@ -90,7 +202,7 @@ export class QlashVoiceChat {
         video: false
       });
 
-      for (const track of stream.getAudioTracks()) {
+      for (const track of rawStream.getAudioTracks()) {
         try { track.contentHint = "speech"; } catch {}
         try {
           const supported = navigator.mediaDevices.getSupportedConstraints?.() || {};
@@ -105,14 +217,20 @@ export class QlashVoiceChat {
       throw new Error(humanMicError(error));
     }
 
+    const processedStream = await this.createBaseNoiseSuppressedStream(rawStream);
+    for (const track of processedStream.getAudioTracks()) {
+      try { track.contentHint = "speech"; } catch {}
+    }
+
     this.roomCode = roomCode;
     this.playerId = playerId;
     this.nickname = nickname;
-    this.localStream = stream;
+    this.rawStream = rawStream;
+    this.localStream = processedStream;
     this.active = true;
     this.micEnabled = true;
     this.ensureAudioContainer();
-    this.monitorSpeaking(playerId, stream);
+    this.monitorSpeaking(playerId, processedStream);
 
     const participantRef = ref(db, `voiceRooms/${roomCode}/participants/${playerId}`);
     const participantData = {
@@ -438,8 +556,13 @@ export class QlashVoiceChat {
 
     for (const remoteId of [...this.peers.keys()]) this.closePeer(remoteId);
     for (const track of this.localStream?.getTracks?.() || []) track.stop();
+    if (this.rawStream && this.rawStream !== this.localStream) {
+      for (const track of this.rawStream.getTracks?.() || []) track.stop();
+    }
+    await this.stopBaseNoiseSuppressor();
     this.stopSpeakingMonitor(playerId);
     this.localStream = null;
+    this.rawStream = null;
 
     if (roomCode && playerId) {
       await Promise.allSettled([

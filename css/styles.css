@@ -2777,3 +2777,240 @@ body,
   .invite-change-room { justify-self: end; max-width: 100%; }
   .invite-code-card strong { font-size: 1.28rem; letter-spacing: .1em; }
 }
+
+
+/* v20 - convite mobile e revisão completa do index em telas menores */
+.invite-code-card {
+  overflow: hidden;
+}
+.invite-code-card strong {
+  word-break: normal;
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .invite-code-card {
+    display: block;
+    position: relative;
+    padding: 16px;
+    padding-top: 52px;
+    width: 100%;
+    min-width: 0;
+    border-radius: 18px;
+  }
+  .invite-change-room {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: auto;
+    max-width: calc(100% - 24px);
+    padding: 6px 8px;
+    font-size: .72rem;
+    line-height: 1.15;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .invite-code-card-label {
+    display: block;
+    margin-bottom: 7px;
+    font-size: .76rem;
+  }
+  .invite-code-card strong {
+    display: block;
+    width: 100%;
+    margin: 0;
+    font-size: clamp(1.35rem, 8vw, 1.8rem);
+    line-height: 1.15;
+    letter-spacing: .14em;
+  }
+  .invite-code-card small {
+    display: block;
+    margin-top: 8px;
+    max-width: 100%;
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 700px) {
+  body.landing-body { overflow-x: hidden; }
+  .landing-body .shell { width: min(100% - 28px, 1180px); }
+  .landing-header { padding: 10px 0 2px; }
+  .landing-header .header-row {
+    min-height: 54px;
+    gap: 10px;
+  }
+  .landing-header .brand-wordmark {
+    width: 128px;
+    max-height: 50px;
+  }
+  .landing-header .landing-nav {
+    margin-left: auto;
+    gap: 0;
+  }
+  .landing-header .landing-nav > a:not(.btn) { display: none; }
+  .landing-header .landing-nav .btn {
+    min-height: 40px;
+    padding: 9px 12px;
+    border-radius: 13px;
+    font-size: .78rem;
+  }
+
+  .landing-hero {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "headline"
+      "details"
+      "visual";
+    gap: 0;
+    padding: 34px 0 42px;
+    text-align: left;
+  }
+  .landing-hero-heading,
+  .landing-hero-details { width: 100%; text-align: left; }
+  .landing-hero-heading .eyebrow {
+    font-size: .68rem;
+    letter-spacing: .14em;
+  }
+  .landing-hero-heading h1 {
+    margin: 12px 0 0;
+    max-width: 100%;
+    font-size: clamp(2.3rem, 11vw, 3.3rem);
+    line-height: .98;
+    letter-spacing: -.035em;
+  }
+  .landing-hero-details {
+    margin-top: 20px;
+  }
+  .landing-hero-details > p {
+    margin: 0;
+    max-width: 100%;
+    color: #c7dcff;
+    font-size: .95rem;
+    line-height: 1.65;
+    text-align: left;
+  }
+  .landing-hero .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 22px;
+    justify-content: stretch;
+  }
+  .landing-hero .hero-actions .btn {
+    width: 100%;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .landing-hero .hero-actions .text-link {
+    width: fit-content;
+    margin: 0 auto;
+    padding: 4px 0;
+    text-align: center;
+    font-size: .88rem;
+  }
+  .landing-hero .hero-proof {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 20px;
+    justify-content: stretch;
+  }
+  .landing-hero .hero-proof span {
+    width: 100%;
+    padding: 9px 12px;
+    text-align: center;
+    font-size: .76rem;
+  }
+  .landing-hero-visual {
+    margin-top: 26px;
+    width: 100%;
+  }
+  .landing-hero .mascot-stage {
+    width: 170px;
+    height: 170px;
+    aspect-ratio: 1;
+    margin: 0 auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .landing-hero .hero-mascot-clean {
+    width: 100%;
+    max-height: 170px;
+    object-fit: contain;
+  }
+  .landing-hero .stage-ring,
+  .landing-hero .floating-note { display: none; }
+
+  .landing-section {
+    padding: 38px 0;
+  }
+  .section-intro {
+    margin-bottom: 20px;
+    max-width: 100%;
+  }
+  .section-intro h2,
+  .concept-copy h2,
+  .landing-cta h2 {
+    margin: 9px 0 8px;
+    font-size: clamp(1.9rem, 9vw, 2.45rem);
+    line-height: 1.04;
+    letter-spacing: -.02em;
+  }
+  .section-intro p,
+  .concept-copy p {
+    font-size: .91rem;
+    line-height: 1.62;
+  }
+  .steps-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .step-card {
+    min-height: 0;
+    padding: 18px;
+    border-radius: 20px;
+  }
+  .step-number { margin-bottom: 10px; font-size: .72rem; }
+  .step-card h3 { margin-bottom: 7px; font-size: 1.05rem; }
+  .step-card p { font-size: .88rem; line-height: 1.58; }
+  .concept-panel {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 20px 18px;
+    border-radius: 24px;
+  }
+  .concept-list { gap: 10px; }
+  .concept-item { padding: 14px 15px; border-radius: 16px; }
+  .concept-item strong { font-size: .93rem; }
+  .concept-item span { font-size: .82rem; line-height: 1.48; }
+  .landing-cta {
+    margin: 24px 0 42px;
+    padding: 20px 18px;
+    border-radius: 24px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+  .landing-cta .btn {
+    width: 100%;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 390px) {
+  .landing-header .brand-wordmark { width: 112px; }
+  .landing-header .landing-nav .btn { padding-inline: 10px; font-size: .72rem; }
+  .landing-hero-heading h1 { font-size: 2.15rem; }
+  .invite-change-room { font-size: .68rem; }
+}

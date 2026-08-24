@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260822-19">
+  <link rel="stylesheet" href="./css/styles.css?v=20260823-20">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -194,6 +194,25 @@
           </div>
         </section>
 
+        <section class="settings-section">
+          <div class="settings-section-heading">
+            <strong>Entrada após o início</strong>
+            <span>Escolha se novos jogadores podem entrar enquanto a atividade já estiver acontecendo.</span>
+          </div>
+          <div class="custom-radio-grid">
+            <label class="custom-radio-card" for="lateJoinAllowed">
+              <input id="lateJoinAllowed" name="lateJoinMode" type="radio" value="enabled" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
+              <div><strong>Permitir entrada</strong><span>Novos jogadores podem entrar durante a atividade e começam pelo próprio progresso.</span></div>
+            </label>
+            <label class="custom-radio-card" for="lateJoinBlocked">
+              <input id="lateJoinBlocked" name="lateJoinMode" type="radio" value="blocked" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
+              <div><strong>Bloquear entrada</strong><span>Depois que a atividade começar, somente quem já estava na sala pode voltar.</span></div>
+            </label>
+          </div>
+        </section>
+
         <section class="settings-section settings-rhythm-section">
           <div class="settings-section-heading">
             <strong>Ritmo da atividade</strong>
@@ -297,6 +316,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260822-19"></script>
+  <script type="module" src="./js/arena.js?v=20260823-20"></script>
 </body>
 </html>

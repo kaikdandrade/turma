@@ -54,6 +54,7 @@ export async function createRoom({ roomName, nickname }) {
     scoringEnabled: true,
     voiceEnabled: true,
     allowParticipantInvites: true,
+    allowLateJoin: false,
     usePdfTimer: true,
     pdfName: "",
     pdfSource: "",
@@ -79,18 +80,45 @@ export async function roomExists(code) {
   return snap.exists() ? snap.val() : null;
 }
 
+async function initializeLateJoinQuestionPlayer(code, playerId, meta) {
+  const existingProgress = await get(ref(db, `rooms/${code}/progress/${playerId}`));
+  if (existingProgress.exists()) return;
+  const questions = (await get(ref(db, `rooms/${code}/questions`))).val() || {};
+  const qids = Object.keys(questions);
+  if (!qids.length) return;
+  const order = shuffle(qids);
+  const now = await getServerNow();
+  await update(ref(db), {
+    [`rooms/${code}/playerOrders/${playerId}`]: order,
+    [`rooms/${code}/progress/${playerId}`]: {
+      currentIndex: 0,
+      completed: 0,
+      total: order.length,
+      done: false,
+      currentStartedAt: now,
+      currentDeadline: meta.useAnswerTimer !== false ? now + Number(meta.answerSeconds || 60) * 1000 : 0
+    }
+  });
+}
+
 export async function joinPlayer(code, playerId, nickname, { google = false } = {}) {
   const metaSnap = await get(ref(db, `rooms/${code}/meta`));
   if (!metaSnap.exists()) throw new Error("Sala não encontrada.");
   const meta = metaSnap.val();
   const memberRef = ref(db, `rooms/${code}/members/${playerId}`);
   const memberSnap = await get(memberRef);
-  const playersSnap = await get(ref(db, `rooms/${code}/players`));
-  const activeCount = Object.keys(playersSnap.val() || {}).length;
+  const membersSnap = await get(ref(db, `rooms/${code}/members`));
+  const memberCount = Object.keys(membersSnap.val() || {}).length;
 
   if (!memberSnap.exists()) {
-    if (meta.phase !== "lobby") throw new Error("A partida já começou. Novos jogadores não podem entrar agora.");
-    if (activeCount >= 10) throw new Error("A sala já atingiu o limite de 10 jogadores.");
+    const activityRunning = ["countdown", "answering", "pdfAnswering"].includes(meta.phase);
+    if (meta.phase !== "lobby" && !(activityRunning && meta.allowLateJoin === true)) {
+      throw new Error("A atividade já começou e esta sala não permite novas entradas.");
+    }
+    if (["finished", "closed"].includes(meta.phase)) {
+      throw new Error("Esta atividade já foi encerrada.");
+    }
+    if (memberCount >= 10) throw new Error("A sala já atingiu o limite de 10 jogadores.");
   }
 
   const member = {
@@ -102,6 +130,10 @@ export async function joinPlayer(code, playerId, nickname, { google = false } = 
   await set(ref(db, `rooms/${code}/players/${playerId}`), { ...member, online: true });
   localStorage.setItem(`qlash:roomPlayer:${code}`, playerId);
   await setupPresence(code, playerId, member);
+
+  if (!memberSnap.exists() && meta.phase === "answering" && meta.allowLateJoin === true) {
+    await initializeLateJoinQuestionPlayer(code, playerId, meta);
+  }
   return meta;
 }
 

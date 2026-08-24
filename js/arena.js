@@ -203,11 +203,15 @@ function setBusy(button, busy, text = "Processando...") {
 
 function guestStorageKey() { return "qlash:guestId"; }
 function roomPlayerStorageKey(code) { return `qlash:roomPlayer:${code}`; }
+function lastRoomCodeStorageKey() { return "qlash:lastRoomCode"; }
 function pdfDraftStorageKey(code, playerId) { return `qlash:pdfDraft:${code}:${playerId}`; }
 function questionDraftStorageKey(code, playerId, qid) { return `qlash:questionDraft:${code}:${playerId}:${qid}`; }
 function clearStoredRoomState(code, playerId = state.playerId) {
   if (!code) return;
   localStorage.removeItem(roomPlayerStorageKey(code));
+  if (normalizeCode(localStorage.getItem(lastRoomCodeStorageKey()) || "") === normalizeCode(code)) {
+    localStorage.removeItem(lastRoomCodeStorageKey());
+  }
   if (playerId) {
     localStorage.removeItem(pdfDraftStorageKey(code, playerId));
     const prefix = `qlash:questionDraft:${code}:${playerId}:`;
@@ -558,6 +562,7 @@ async function enterRoom(code) {
   state.pdfDraftAnswers = [];
   state.pdfAnswerIndex = 0;
   state.current = null;
+  localStorage.setItem(lastRoomCodeStorageKey(), normalizeCode(code));
   homeView.classList.remove("active");
   roomView.classList.add("active");
   history.replaceState({}, "", buildInviteUrl(code));
@@ -1407,6 +1412,8 @@ function paintSettingsFromState() {
   $("#voiceDisabled").checked = state.meta.voiceEnabled === false;
   $("#participantInvitesAllowed").checked = state.meta.allowParticipantInvites !== false;
   $("#participantInvitesOwnerOnly").checked = state.meta.allowParticipantInvites === false;
+  $("#lateJoinAllowed").checked = state.meta.allowLateJoin === true;
+  $("#lateJoinBlocked").checked = state.meta.allowLateJoin !== true;
   $("#usePdfTimer").checked = state.meta.usePdfTimer !== false;
   $("#pdfAnswerMinutes").value = String(Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800)/60)));
   const editable = state.meta.phase === "lobby";
@@ -1494,6 +1501,7 @@ function bindSettings() {
       scoringEnabled: $("#scoringEnabled").checked,
       voiceEnabled: ($('input[name="voiceMode"]:checked')?.value || "enabled") === "enabled",
       allowParticipantInvites: ($('input[name="inviteMode"]:checked')?.value || "enabled") === "enabled",
+      allowLateJoin: ($('input[name="lateJoinMode"]:checked')?.value || "blocked") === "enabled",
       usePdfTimer: $("#usePdfTimer").checked,
       pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60
     };
@@ -1512,15 +1520,30 @@ function bindSettings() {
 }
 
 async function tryRestoreRoom() {
-  const code = inviteCodeFromUrl();
+  const urlCode = inviteCodeFromUrl();
+  const storedCode = normalizeCode(localStorage.getItem(lastRoomCodeStorageKey()) || "");
+  const code = urlCode || storedCode;
   if (!code) return;
-  applyInviteMode();
+  if (urlCode) applyInviteMode();
+
+  const meta = await roomExists(code);
+  if (!meta) {
+    clearStoredRoomState(code);
+    return;
+  }
+
   const playerId = isGoogleUser(state.user) ? state.user.uid : getStoredRoomPlayerId(code);
   if (!playerId) return;
-  const playerSnap = await get(ref(db, `rooms/${code}/members/${playerId}`));
-  if (!playerSnap.exists()) return;
+  const memberSnap = await get(ref(db, `rooms/${code}/members/${playerId}`));
+  if (!memberSnap.exists()) return;
+
   state.playerId = playerId;
-  try { await joinPlayer(code, playerId, playerSnap.val().nickname, { google: playerSnap.val().google }); await enterRoom(code); } catch {}
+  try {
+    await joinPlayer(code, playerId, memberSnap.val().nickname, { google: memberSnap.val().google });
+    await enterRoom(code);
+  } catch (error) {
+    console.warn("Não foi possível restaurar a participação na sala.", error);
+  }
 }
 
 $("#joinCode").addEventListener("input", (e) => { e.target.value = normalizeCode(e.target.value); });
