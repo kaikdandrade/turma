@@ -1926,3 +1926,296 @@ body,
     padding: 10px;
   }
 }
+
+/* v15 - ações da sala, canal de voz por ícones e formulários refinados */
+.room-layout {
+  grid-template-columns: 310px minmax(0, 1fr);
+  align-items: start;
+}
+.room-side-column {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.game-panel {
+  grid-column: 2;
+  grid-row: 1;
+}
+.room-actions-panel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 10px;
+  position: sticky;
+  top: 16px;
+  z-index: 3;
+}
+.room-actions-panel + .players-panel {
+  position: sticky;
+  top: 78px;
+}
+
+.phase-header {
+  min-height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.phase-title { min-width: 0; }
+.phase-title strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phase-room-code {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(91, 226, 246, .14);
+  background: rgba(2, 23, 66, .45);
+}
+.phase-room-code > span {
+  color: #8fb7e9;
+  font-size: .63rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.compact-code-display {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.compact-code-display strong {
+  min-width: 72px;
+  color: #f2fdff;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: 1.08rem;
+  line-height: 1;
+  letter-spacing: .1em;
+}
+.image-icon-button {
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  border: 0;
+  background: rgba(255, 210, 31, .08);
+}
+.image-icon-button img {
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* Radios próprios do Qlashh */
+.custom-mode-radio,
+.custom-radio-card {
+  position: relative;
+}
+.custom-mode-radio > input[type="radio"],
+.custom-radio-card > input[type="radio"] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0 !important;
+}
+.custom-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.custom-radio-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 11px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.07);
+  background: rgba(255,255,255,.035);
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, transform .16s ease;
+}
+.custom-radio-card:hover,
+.custom-mode-radio:hover { transform: translateY(-1px); }
+.custom-radio-indicator {
+  width: 21px !important;
+  height: 21px !important;
+  min-width: 21px;
+  margin: 1px 0 0 !important;
+  border-radius: 50%;
+  border: 2px solid rgba(158, 202, 243, .5);
+  background: rgba(2, 19, 59, .85);
+  box-shadow: inset 0 0 0 5px #071f53;
+  transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+.custom-radio-card:has(input:checked),
+.custom-mode-radio:has(input:checked) {
+  border-color: rgba(85, 234, 247, .38);
+  background: rgba(18, 223, 242, .07);
+}
+.custom-radio-card:has(input:checked) .custom-radio-indicator,
+.custom-mode-radio:has(input:checked) .custom-radio-indicator {
+  border-color: #62eaf7;
+  background: #4ee3f2;
+  box-shadow: inset 0 0 0 5px #071f53, 0 0 0 3px rgba(78, 227, 242, .1);
+}
+.custom-radio-card:has(input:focus-visible),
+.custom-mode-radio:has(input:focus-visible) {
+  outline: 3px solid rgba(255, 211, 31, .34);
+  outline-offset: 2px;
+}
+.custom-radio-card > div strong { display: block; font-size: .82rem; }
+.custom-radio-card > div span { display: block; margin-top: 4px; color: #8fb3e8; font-size: .7rem; line-height: 1.45; }
+.custom-mode-radio .custom-radio-indicator { flex: 0 0 21px; }
+
+/* Alternativa correta */
+.option-radio input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 21px;
+  height: 21px;
+  min-width: 21px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(158, 202, 243, .52);
+  background: rgba(2, 19, 59, .86);
+  box-shadow: inset 0 0 0 5px #071f53;
+  cursor: pointer;
+}
+.option-radio input[type="radio"]:checked {
+  border-color: #ffd21f;
+  background: #ffd21f;
+  box-shadow: inset 0 0 0 5px #071f53, 0 0 0 3px rgba(255, 210, 31, .1);
+}
+.option-radio input[type="radio"]:focus-visible {
+  outline: 3px solid rgba(255, 210, 31, .3);
+  outline-offset: 2px;
+}
+.add-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+}
+#ownerAddOptionButton { margin-top: 0; }
+.correct-answer-reminder {
+  margin: 0 0 0 auto;
+  color: #ffd94f;
+  font-size: .75rem;
+  line-height: 1.4;
+  font-weight: 800;
+  text-align: right;
+}
+
+/* PDF no lobby */
+.pdf-manager-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, .65fr);
+  align-items: start;
+  gap: 16px;
+}
+.pdf-manager-grid .field-group {
+  align-content: start;
+  min-width: 0;
+}
+.pdf-manager-grid .field-group > span {
+  min-height: 18px;
+}
+.pdf-file-field input[type="file"],
+.pdf-count-field .numeric-control {
+  min-height: 48px;
+}
+.pdf-count-field .numeric-control { width: 100%; }
+.pdf-count-field .numeric-input-shell { width: 100%; }
+.pdf-count-field .numeric-input-shell input { text-align: center; }
+
+/* Canal de voz */
+.voice-disabled-card { opacity: .72; }
+.voice-icon-button {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 190, 0, .05);
+  cursor: pointer;
+  transition: transform .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.voice-icon-button:hover {
+  transform: translateY(-1px) scale(1.03);
+  background: rgba(255, 210, 31, .1);
+}
+.voice-icon-button img {
+  width: 29px;
+  height: 29px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.voice-icon-button.muted { background: rgba(255, 93, 108, .07); }
+.master-listen-button { margin-left: 1px; }
+.player-row.voice-speaking {
+  border-color: rgba(64, 224, 184, .42);
+  box-shadow: inset 3px 0 0 rgba(64, 224, 184, .76), 0 0 18px rgba(64, 224, 184, .05);
+}
+
+/* Convite: ação secundária no canto superior direito */
+.invite-code-card { position: relative; padding-right: 150px; }
+.invite-change-room {
+  position: absolute;
+  top: 14px;
+  right: 15px;
+  margin: 0;
+  justify-self: auto;
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .room-layout { grid-template-columns: 1fr; }
+  .room-side-column { grid-column: 1; grid-row: 1; }
+  .game-panel { grid-column: 1; grid-row: 2; }
+  .room-actions-panel,
+  .room-actions-panel + .players-panel { position: static; }
+}
+
+@media (max-width: 700px) {
+  .custom-radio-grid { grid-template-columns: 1fr; }
+  .pdf-manager-grid { grid-template-columns: 1fr; }
+  .add-option-row { align-items: flex-start; flex-direction: column; }
+  .correct-answer-reminder { margin-left: 0; text-align: left; }
+  .phase-header { align-items: flex-start; flex-direction: column; }
+  .phase-room-code { align-self: stretch; justify-content: space-between; }
+}
+
+@media (max-width: 520px) {
+  .room-actions-panel { grid-template-columns: 1fr; }
+  .invite-code-card { padding-right: 16px; padding-top: 48px; }
+  .invite-change-room { top: 14px; right: 15px; }
+}
+
+/* v15.1 - neutraliza posicionamento antigo do painel de jogadores dentro da coluna lateral */
+.room-side-column .players-panel {
+  grid-column: auto;
+  grid-row: auto;
+}
+.room-actions-panel {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}

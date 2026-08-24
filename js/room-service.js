@@ -52,9 +52,12 @@ export async function createRoom({ roomName, nickname }) {
     useAnswerTimer: true,
     answerSeconds: 60,
     scoringEnabled: true,
+    voiceEnabled: true,
     usePdfTimer: true,
     pdfName: "",
     pdfSource: "",
+    pdfSize: 0,
+    pdfHash: "",
     pdfQuestionCount: 7,
     pdfAnswerSeconds: 1800,
     totalQuestions: 0,
@@ -197,6 +200,14 @@ function splitBase64IntoChunks(base64) {
   return chunks;
 }
 
+export async function fingerprintRoomPdf(file) {
+  if (!(file instanceof File)) throw new Error("Selecione um arquivo PDF.");
+  if (!globalThis.crypto?.subtle) return `${file.name}:${file.size}:${file.lastModified || 0}`;
+  const buffer = await file.arrayBuffer();
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", buffer);
+  return [...new Uint8Array(digest)].map((value) => value.toString(16).padStart(2, "0")).join("");
+}
+
 export async function uploadRoomPdf(code, file) {
   const user = auth.currentUser;
   if (!isGoogleUser(user)) throw new Error("Apenas o dono autenticado pode enviar o PDF.");
@@ -207,6 +218,7 @@ export async function uploadRoomPdf(code, file) {
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
   if (!meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da sala pode enviar o PDF.");
 
+  const hash = await fingerprintRoomPdf(file);
   const base64 = await fileToBase64(file);
   const chunks = splitBase64IntoChunks(base64);
   const chunkCount = Object.keys(chunks).length;
@@ -217,6 +229,7 @@ export async function uploadRoomPdf(code, file) {
     size: file.size,
     encoding: "base64-chunks",
     chunkCount,
+    hash,
     chunks,
     updatedAt: await getServerNow()
   };
@@ -230,6 +243,8 @@ export async function uploadRoomPdf(code, file) {
 
   return {
     name: file.name,
+    size: file.size,
+    hash,
     source: "realtime",
     path: `roomFiles/${code}/pdf`
   };

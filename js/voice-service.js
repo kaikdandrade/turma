@@ -43,6 +43,7 @@ export class QlashVoiceChat {
     this.peers = new Map();
     this.remoteAudios = new Map();
     this.remoteMuted = new Set();
+    this.masterMuted = false;
     this.pendingCandidates = new Map();
     this.processedSignals = new Set();
     this.participantsUnsub = null;
@@ -60,6 +61,7 @@ export class QlashVoiceChat {
       micEnabled: this.micEnabled,
       participants: { ...this.participants },
       remoteMuted: new Set(this.remoteMuted),
+      masterMuted: this.masterMuted,
       connectedPeers: new Set([...this.peers.entries()].filter(([, item]) => ["connected", "completed"].includes(item.pc.connectionState)).map(([id]) => id))
     };
   }
@@ -286,7 +288,7 @@ export class QlashVoiceChat {
       this.remoteAudios.set(remoteId, audio);
     }
     audio.srcObject = stream;
-    audio.muted = this.remoteMuted.has(remoteId);
+    audio.muted = this.masterMuted || this.remoteMuted.has(remoteId);
     audio.play().catch(() => {});
     this.monitorSpeaking(remoteId, stream);
     this.emitState();
@@ -355,7 +357,7 @@ export class QlashVoiceChat {
     if (muted) this.remoteMuted.add(remoteId);
     else this.remoteMuted.delete(remoteId);
     const audio = this.remoteAudios.get(remoteId);
-    if (audio) audio.muted = Boolean(muted);
+    if (audio) audio.muted = this.masterMuted || Boolean(muted);
     this.emitState();
   }
 
@@ -363,6 +365,19 @@ export class QlashVoiceChat {
     const next = !this.remoteMuted.has(remoteId);
     this.setRemoteMuted(remoteId, next);
     return next;
+  }
+
+  setMasterMuted(muted) {
+    this.masterMuted = Boolean(muted);
+    for (const [remoteId, audio] of this.remoteAudios.entries()) {
+      audio.muted = this.masterMuted || this.remoteMuted.has(remoteId);
+    }
+    this.emitState();
+  }
+
+  toggleMasterMuted() {
+    this.setMasterMuted(!this.masterMuted);
+    return this.masterMuted;
   }
 
   detachRemoteAudio(remoteId) {
@@ -421,6 +436,7 @@ export class QlashVoiceChat {
     this.nickname = "";
     this.participants = {};
     this.remoteMuted.clear();
+    this.masterMuted = false;
     this.processedSignals.clear();
     this.active = false;
     this.micEnabled = true;

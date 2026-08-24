@@ -17,6 +17,7 @@ import {
   leaveRoom,
   cleanupAbandonedRooms,
   uploadRoomPdf,
+  fingerprintRoomPdf,
   getRoomPdfSource,
   updateRoomSettings,
   ownerAddQuestion,
@@ -83,6 +84,7 @@ const state = {
     micEnabled: true,
     participants: {},
     remoteMuted: new Set(),
+    masterMuted: false,
     connectedPeers: new Set()
   },
   voiceSpeaking: {},
@@ -109,9 +111,7 @@ const voiceChat = new QlashVoiceChat({
   },
   onSpeakingChange(playerId, speaking) {
     state.voiceSpeaking[playerId] = speaking;
-    for (const row of playerList?.querySelectorAll?.("[data-player-id]") || []) {
-      if (row.dataset.playerId === playerId) row.classList.toggle("voice-speaking", Boolean(speaking));
-    }
+    renderPlayers();
   }
 });
 function ensureAudioContext() {
@@ -175,11 +175,12 @@ function toast(message, type = "") {
 function setBusy(button, busy, text = "Processando...") {
   if (!button) return;
   if (busy) {
-    button.dataset.originalText = button.textContent;
+    if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
     button.textContent = text;
     button.disabled = true;
   } else {
     button.textContent = button.dataset.originalText || button.textContent;
+    delete button.dataset.originalText;
     button.disabled = false;
   }
 }
@@ -382,10 +383,13 @@ function setupRoomListeners(code) {
     if (!meta) return showHome();
     const phaseChanged = state.meta?.phase !== meta.phase;
     state.meta = meta;
-    $("#roomNameLabel").textContent = meta.roomName || "Sala";
-    setRoomCodeVisibility(false);
+    if (meta.voiceEnabled === false && voiceChat.active) {
+      try { await voiceChat.leave(); } catch {}
+    }
     $("#openSettingsButton").hidden = !isOwner();
     renderPhaseHeader();
+    renderVoiceControls();
+    renderPlayers();
     if (phaseChanged || !gameContent.dataset.phase) await renderPhase(true);
     else if (meta.phase === "lobby") {
       renderLobby();
@@ -433,11 +437,15 @@ function setupRoomListeners(code) {
 
 function setRoomCodeVisibility(show) {
   if (!state.roomCode) return;
-  $("#roomCodeLabel").textContent = show ? state.roomCode : "••••••";
-  $("#roomCodeLabel").setAttribute("aria-label", show ? `Código ${state.roomCode}` : "Código oculto");
+  const label = $("#roomCodeLabel");
+  if (!label) return;
+  label.textContent = show ? state.roomCode : "••••••";
+  label.setAttribute("aria-label", show ? `Código ${state.roomCode}` : "Código oculto");
 }
 function bindCodePeek() {
   const button = $("#toggleRoomCodeButton");
+  if (!button || button.dataset.peekReady === "true") return;
+  button.dataset.peekReady = "true";
   const show = (event) => { event.preventDefault(); setRoomCodeVisibility(true); };
   const hide = () => setRoomCodeVisibility(false);
   ["pointerdown", "mousedown", "touchstart"].forEach((name) => button.addEventListener(name, show, { passive: false }));
@@ -453,6 +461,13 @@ function orderedPlayers() {
     score: Number(state.scores[id] || 0)
   })).sort((a, b) => b.score - a.score || Number(a.joinedAt || 0) - Number(b.joinedAt || 0) || String(a.nickname).localeCompare(String(b.nickname), "pt-BR"));
 }
+
+function voiceIconForPlayer({ isSpeaking, mutedByMe }) {
+  if (mutedByMe) return "./assets/voice-mic-muted.png";
+  if (isSpeaking) return "./assets/voice-mic-speaking.png";
+  return "./assets/voice-mic-idle.png";
+}
+
 function renderVoiceControls() {
   if (!voiceControls) return;
   if (!state.roomCode || !state.playerId) {
@@ -460,14 +475,25 @@ function renderVoiceControls() {
     return;
   }
 
+  if (state.meta?.voiceEnabled === false) {
+    voiceControls.innerHTML = `
+      <div class="voice-control-card voice-disabled-card">
+        <div class="voice-control-copy">
+          <strong>Canal de voz desativado</strong>
+          <span>O criador da sala desativou o áudio nesta atividade.</span>
+        </div>
+      </div>`;
+    return;
+  }
+
   if (!state.voice.active) {
     voiceControls.innerHTML = `
       <div class="voice-control-card">
         <div class="voice-control-copy">
-          <strong>Voice da sala</strong>
+          <strong>Canal de voz</strong>
           <span>Converse com a turma sem sair do Qlashh.</span>
         </div>
-        <button id="joinVoiceButton" class="btn btn-primary btn-small voice-main-button" type="button">Ativar voice</button>
+        <button id="joinVoiceButton" class="btn btn-primary btn-small voice-main-button" type="button">Entrar no canal</button>
       </div>`;
     $("#joinVoiceButton")?.addEventListener("click", async (event) => {
       setBusy(event.currentTarget, true, "Ativando...");
@@ -477,9 +503,9 @@ function renderVoiceControls() {
           playerId: state.playerId,
           nickname: state.players[state.playerId]?.nickname || "Jogador"
         });
-        toast("Voice ativado.", "success");
+        toast("Canal de voz ativado.", "success");
       } catch (error) {
-        toast(error.message || "Não foi possível ativar o voice.", "error");
+        toast(error.message || "Não foi possível ativar o canal de voz.", "error");
         setBusy(event.currentTarget, false);
       }
     });
@@ -490,12 +516,12 @@ function renderVoiceControls() {
   voiceControls.innerHTML = `
     <div class="voice-control-card active">
       <div class="voice-control-copy">
-        <strong>Voice ativo</strong>
+        <strong>Canal de voz ativo</strong>
         <span>${voiceCount} ${voiceCount === 1 ? "pessoa conectada" : "pessoas conectadas"}</span>
       </div>
       <div class="voice-control-actions">
-        <button id="toggleMicButton" class="btn btn-secondary btn-small ${state.voice.micEnabled ? "" : "voice-muted"}" type="button">${state.voice.micEnabled ? "Microfone ligado" : "Microfone desligado"}</button>
-        <button id="leaveVoiceButton" class="btn btn-secondary btn-small" type="button">Sair do voice</button>
+        <button id="toggleMicButton" class="btn btn-secondary btn-small ${state.voice.micEnabled ? "" : "voice-muted"}" type="button">${state.voice.micEnabled ? "Desligar microfone" : "Ligar microfone"}</button>
+        <button id="leaveVoiceButton" class="btn btn-secondary btn-small" type="button">Sair do canal</button>
       </div>
     </div>`;
 
@@ -506,7 +532,7 @@ function renderVoiceControls() {
   $("#leaveVoiceButton")?.addEventListener("click", async (event) => {
     setBusy(event.currentTarget, true, "Saindo...");
     await voiceChat.leave();
-    toast("Você saiu do voice.");
+    toast("Você saiu do canal de voz.");
   });
 }
 
@@ -515,15 +541,17 @@ function renderPlayers() {
   $("#playerCountLabel").textContent = `${players.length}/10`;
   const voiceParticipants = state.voice.participants || {};
   const remoteMuted = state.voice.remoteMuted instanceof Set ? state.voice.remoteMuted : new Set();
+  const masterMuted = Boolean(state.voice.masterMuted);
 
   playerList.innerHTML = players.map((p, i) => {
     const isMe = p.id === state.playerId;
     const inVoice = Boolean(voiceParticipants[p.id]);
     const micOff = inVoice && voiceParticipants[p.id]?.micEnabled === false;
-    const isSpeaking = Boolean(state.voiceSpeaking[p.id]);
+    const isSpeaking = inVoice && !micOff && Boolean(state.voiceSpeaking[p.id]);
     const mutedByMe = remoteMuted.has(p.id);
-    const canMute = state.voice.active && !isMe && inVoice;
-    const voiceText = inVoice ? (micOff ? "Microfone desligado" : "No voice") : "";
+    const canMute = state.voice.active && !isMe && inVoice && state.meta?.voiceEnabled !== false;
+    const canMasterMute = state.voice.active && isMe && state.meta?.voiceEnabled !== false;
+    const voiceIcon = voiceIconForPlayer({ isSpeaking, mutedByMe });
 
     return `
       <div class="player-row ${isMe ? "highlight" : ""} ${isSpeaking ? "voice-speaking" : ""}" data-player-id="${escapeHtml(p.id)}">
@@ -531,11 +559,12 @@ function renderPlayers() {
           <span class="player-position">${i + 1}º</span>
           <div class="player-meta">
             <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
-            ${voiceText ? `<span class="player-voice-label ${micOff ? "muted" : ""}">${voiceText}</span>` : ""}
+            ${inVoice ? `<span class="player-voice-label ${micOff ? "muted" : ""}">${micOff ? "Microfone desligado" : "No canal de voz"}</span>` : ""}
           </div>
         </div>
         <div class="player-trailing">
-          ${canMute ? `<button class="voice-peer-button ${mutedByMe ? "muted" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-label="${mutedByMe ? "Desmutar" : "Mutar"} ${escapeHtml(p.nickname || "jogador")}">${mutedByMe ? "Desmutar" : "Mutar"}</button>` : ""}
+          ${canMute ? `<button class="voice-icon-button ${mutedByMe ? "muted" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-label="${mutedByMe ? "Voltar a ouvir" : "Mutar"} ${escapeHtml(p.nickname || "jogador")}" title="${mutedByMe ? "Voltar a ouvir" : "Mutar este jogador"}"><img src="${voiceIcon}" alt=""></button>` : ""}
+          ${canMasterMute ? `<button id="masterListenButton" class="voice-icon-button master-listen-button ${masterMuted ? "muted" : ""}" type="button" aria-label="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}" title="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}"><img src="${masterMuted ? "./assets/voice-headphones-muted.png" : "./assets/voice-headphones-on.png"}" alt=""></button>` : ""}
           <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
         </div>
       </div>`;
@@ -545,8 +574,13 @@ function renderPlayers() {
     const remoteId = button.dataset.voicePeer;
     const muted = voiceChat.toggleRemoteMuted(remoteId);
     const nickname = state.players[remoteId]?.nickname || "Jogador";
-    toast(muted ? `${nickname} foi mutado para você.` : `${nickname} foi desmutado para você.`);
+    toast(muted ? `${nickname} foi mutado para você.` : `${nickname} voltou a ser ouvido.`);
   }));
+
+  $("#masterListenButton")?.addEventListener("click", () => {
+    const muted = voiceChat.toggleMasterMuted();
+    toast(muted ? "Você parou de ouvir todos os jogadores." : "Você voltou a ouvir todos os jogadores.");
+  });
 }
 
 function renderPhaseHeader() {
@@ -558,7 +592,19 @@ function renderPhaseHeader() {
     pdfAnswering: "Atividade em PDF",
     finished: "Atividade concluída"
   };
-  phaseHeader.innerHTML = `<div class="phase-title"><strong>${escapeHtml(state.meta.roomName)} · ${titles[state.meta.phase] || "Sala"}</strong></div>`;
+  phaseHeader.innerHTML = `
+    <div class="phase-title"><strong>${escapeHtml(state.meta.roomName)} · ${titles[state.meta.phase] || "Sala"}</strong></div>
+    <div class="phase-room-code" aria-label="Código da sala">
+      <span>Código</span>
+      <div class="room-code-display compact-code-display">
+        <strong id="roomCodeLabel" aria-label="Código oculto">••••••</strong>
+        <button id="toggleRoomCodeButton" class="icon-button room-code-peek image-icon-button" type="button" aria-label="Segure para visualizar o código da sala" title="Segure para visualizar">
+          <img src="./assets/room-code-eye.png" alt="">
+        </button>
+      </div>
+    </div>`;
+  setRoomCodeVisibility(false);
+  bindCodePeek();
 }
 
 async function renderPhase(force = false) {
@@ -680,12 +726,12 @@ function renderLobbyContentManager() {
           <span class="content-status">${state.meta.pdfName ? escapeHtml(state.meta.pdfName) : "Nenhum PDF anexado"}</span>
         </div>
         <div class="content-manager-grid pdf-manager-grid">
-          <label class="field-group">
+          <label class="field-group pdf-file-field">
             <span>Selecionar PDF</span>
             <input id="lobbyPdfFileInput" type="file" accept="application/pdf,.pdf" autocomplete="off">
-            <small class="helper">PDF de até 4 MB. O arquivo é compartilhado pelo Realtime Database.</small>
+            <small class="helper">PDF de até 4 MB.</small>
           </label>
-          <label class="field-group">
+          <label class="field-group pdf-count-field">
             <span>Quantidade de respostas</span>
             <div class="numeric-control" data-lobby-numeric-control data-min="1" data-max="100" data-step="1">
               <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir quantidade">-</button>
@@ -721,8 +767,10 @@ function renderLobbyContentManager() {
         </label>
         <div id="ownerMultipleFields" ${state.settingsQuestionType === "multiple" ? "" : "hidden"}>
           <div id="ownerOptionsList" class="options-list"></div>
-          <button id="ownerAddOptionButton" class="btn btn-secondary btn-small" type="button">Adicionar alternativa</button>
-          <p class="helper">Marque a alternativa correta.</p>
+          <div class="add-option-row">
+            <button id="ownerAddOptionButton" class="btn btn-secondary btn-small" type="button">Adicionar alternativa</button>
+            <p class="correct-answer-reminder">Não esqueça de marcar a alternativa correta da questão.</p>
+          </div>
         </div>
         <button id="addQuestionToBankButton" class="btn btn-primary" type="button">Adicionar ao banco</button>
       </div>
@@ -755,17 +803,26 @@ function bindLobbyContentManager() {
       const file = $("#lobbyPdfFileInput")?.files?.[0];
       const count = clampNumber($("#lobbyPdfQuestionCount")?.value, 1, 100, 7);
       if (!file && !(state.meta.pdfSource === "realtime" && state.meta.pdfName)) return toast("Selecione um PDF.", "error");
-      setBusy(event.currentTarget, true, file ? "Enviando PDF..." : "Salvando...");
+      setBusy(event.currentTarget, true, file ? "Verificando PDF..." : "Salvando...");
       try {
         let patch = { pdfQuestionCount: count };
-        let uploadMode = "realtime";
         if (file) {
-          const uploaded = await uploadRoomPdf(state.roomCode, file);
-          uploadMode = uploaded.source;
-          patch = { ...patch, pdfName: uploaded.name, pdfSource: uploaded.source };
+          const fingerprint = await fingerprintRoomPdf(file);
+          const samePdf = Boolean(state.meta.pdfHash && fingerprint === state.meta.pdfHash);
+          if (!samePdf) {
+            setBusy(event.currentTarget, true, "Enviando PDF...");
+            const uploaded = await uploadRoomPdf(state.roomCode, file);
+            patch = {
+              ...patch,
+              pdfName: uploaded.name,
+              pdfSource: uploaded.source,
+              pdfSize: uploaded.size,
+              pdfHash: uploaded.hash
+            };
+          }
         }
         await updateRoomSettings(state.roomCode, patch);
-        toast("PDF salvo e compartilhado pela sala.", "success");
+        toast(file && state.meta.pdfHash && patch.pdfHash === undefined ? "Quantidade de respostas atualizada. O PDF não precisou ser reenviado." : "PDF da atividade salvo.", "success");
       } catch (error) {
         toast(error.message || "Não foi possível salvar o PDF.", "error");
       } finally {
@@ -1118,6 +1175,8 @@ function paintSettingsFromState() {
   $("#useAnswerTimer").checked = state.meta.useAnswerTimer !== false;
   $("#settingsAnswerSeconds").value = String(state.meta.answerSeconds || 60);
   $("#scoringEnabled").checked = state.meta.scoringEnabled !== false;
+  $("#voiceAllowed").checked = state.meta.voiceEnabled !== false;
+  $("#voiceDisabled").checked = state.meta.voiceEnabled === false;
   $("#usePdfTimer").checked = state.meta.usePdfTimer !== false;
   $("#pdfAnswerMinutes").value = String(Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800)/60)));
   const editable = state.meta.phase === "lobby";
@@ -1195,6 +1254,7 @@ function bindSettings() {
       useAnswerTimer: $("#useAnswerTimer").checked,
       answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 600, 60),
       scoringEnabled: $("#scoringEnabled").checked,
+      voiceEnabled: ($('input[name="voiceMode"]:checked')?.value || "enabled") === "enabled",
       usePdfTimer: $("#usePdfTimer").checked,
       pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60
     };

@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260821-14">
+  <link rel="stylesheet" href="./css/styles.css?v=20260821-15">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -95,41 +95,28 @@
     </section>
 
     <section id="roomView" class="view">
-      <div class="room-toolbar panel">
-        <div class="room-toolbar-title">
-          <span class="room-toolbar-kicker">SALA</span>
-          <h1 id="roomNameLabel">Nome da sala</h1>
-        </div>
-        <div class="room-toolbar-code">
-          <span>Código</span>
-          <div class="room-code-display">
-            <strong id="roomCodeLabel" aria-label="Código oculto"></strong>
-            <button id="toggleRoomCodeButton" class="icon-button room-code-peek" type="button" aria-label="Segure para visualizar o código da sala" title="Segure para visualizar">
-              <svg id="roomCodeEyeOpen" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>
-            </button>
-          </div>
-        </div>
-        <div class="room-toolbar-actions">
-          <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
-          <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
-          <button id="openSettingsButton" class="btn btn-primary btn-small" type="button" hidden>Configurações</button>
-        </div>
-      </div>
-
       <div class="room-layout">
         <section class="game-panel panel">
           <div id="phaseHeader" class="phase-header"></div>
           <div id="gameContent" class="game-content"></div>
         </section>
 
-        <aside class="players-panel panel">
-          <div class="players-panel-header">
-            <h2>Jogadores na sala</h2>
-            <strong id="playerCountLabel" class="player-count">0/10</strong>
-          </div>
-          <div id="voiceControls" class="voice-controls" aria-live="polite"></div>
-          <div id="playerList" class="player-list"></div>
-        </aside>
+        <div class="room-side-column">
+          <section class="room-actions-panel panel" aria-label="Ações da sala">
+            <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
+            <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
+            <button id="openSettingsButton" class="btn btn-primary btn-small" type="button" hidden>Configurações</button>
+          </section>
+
+          <aside class="players-panel panel">
+            <div class="players-panel-header">
+              <h2>Jogadores na sala</h2>
+              <strong id="playerCountLabel" class="player-count">0/10</strong>
+            </div>
+            <div id="voiceControls" class="voice-controls" aria-live="polite"></div>
+            <div id="playerList" class="player-list"></div>
+          </aside>
+        </div>
       </div>
 
       <section id="lobbyContentPanel" class="lobby-content-panel panel" hidden></section>
@@ -158,13 +145,34 @@
             <span>Escolha como a atividade será conduzida.</span>
           </div>
           <div class="activity-mode-grid">
-            <label class="mode-card" for="activityModeQuestions">
+            <label class="mode-card custom-mode-radio" for="activityModeQuestions">
               <input id="activityModeQuestions" name="activityMode" type="radio" value="questions" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
               <div><strong>Banco de questões</strong><span>Use as questões preparadas no lobby da sala.</span></div>
             </label>
-            <label class="mode-card" for="activityModePdf">
+            <label class="mode-card custom-mode-radio" for="activityModePdf">
               <input id="activityModePdf" name="activityMode" type="radio" value="pdf" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
               <div><strong>Atividade em PDF</strong><span>Use o PDF preparado no lobby da sala.</span></div>
+            </label>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <div class="settings-section-heading">
+            <strong>Canal de voz</strong>
+            <span>Defina se os participantes poderão conversar por áudio dentro da sala.</span>
+          </div>
+          <div class="custom-radio-grid">
+            <label class="custom-radio-card" for="voiceAllowed">
+              <input id="voiceAllowed" name="voiceMode" type="radio" value="enabled" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
+              <div><strong>Permitir áudio</strong><span>Libera o canal de voz para os participantes.</span></div>
+            </label>
+            <label class="custom-radio-card" for="voiceDisabled">
+              <input id="voiceDisabled" name="voiceMode" type="radio" value="disabled" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
+              <div><strong>Sem áudio</strong><span>Desativa o canal de voz nesta sala.</span></div>
             </label>
           </div>
         </section>
@@ -235,6 +243,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260821-14"></script>
+  <script type="module" src="./js/arena.js?v=20260821-15"></script>
 </body>
 </html>

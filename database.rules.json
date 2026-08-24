@@ -7,7 +7,7 @@
         "meta": {
           ".read": true,
           ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['roomName','ownerUid','ownerPlayerId','ownerNickname','phase','maxPlayers','activityMode','useAnswerTimer','answerSeconds','scoringEnabled','usePdfTimer','pdfQuestionCount','pdfAnswerSeconds']) && newData.child('roomName').isString() && newData.child('roomName').val().length >= 3 && newData.child('roomName').val().length <= 40 && newData.child('maxPlayers').val() === 10 && (newData.child('activityMode').val() === 'questions' || newData.child('activityMode').val() === 'pdf') && newData.child('useAnswerTimer').isBoolean() && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 600 && newData.child('scoringEnabled').isBoolean() && newData.child('usePdfTimer').isBoolean() && newData.child('pdfQuestionCount').isNumber() && newData.child('pdfQuestionCount').val() >= 1 && newData.child('pdfQuestionCount').val() <= 100 && newData.child('pdfAnswerSeconds').isNumber() && newData.child('pdfAnswerSeconds').val() >= 60 && newData.child('pdfAnswerSeconds').val() <= 10800"
+          ".validate": "newData.hasChildren(['roomName','ownerUid','ownerPlayerId','ownerNickname','phase','maxPlayers','activityMode','useAnswerTimer','answerSeconds','scoringEnabled','voiceEnabled','usePdfTimer','pdfQuestionCount','pdfAnswerSeconds']) && newData.child('roomName').isString() && newData.child('roomName').val().length >= 3 && newData.child('roomName').val().length <= 40 && newData.child('maxPlayers').val() === 10 && (newData.child('activityMode').val() === 'questions' || newData.child('activityMode').val() === 'pdf') && newData.child('useAnswerTimer').isBoolean() && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 600 && newData.child('scoringEnabled').isBoolean() && newData.child('voiceEnabled').isBoolean() && newData.child('usePdfTimer').isBoolean() && newData.child('pdfQuestionCount').isNumber() && newData.child('pdfQuestionCount').val() >= 1 && newData.child('pdfQuestionCount').val() <= 100 && newData.child('pdfAnswerSeconds').isNumber() && newData.child('pdfAnswerSeconds').val() >= 60 && newData.child('pdfAnswerSeconds').val() <= 10800"
         },
         "players": {
           ".read": true,
@@ -115,14 +115,14 @@
         ".read": "root.child('rooms').child($room).exists()",
         "participants": {
           "$playerId": {
-            ".write": "root.child('rooms').child($room).child('members').child($playerId).exists() || (!newData.exists() && !root.child('rooms').child($room).exists())",
+            ".write": "(!newData.exists() && (root.child('rooms').child($room).child('members').child($playerId).exists() || !root.child('rooms').child($room).exists())) || (newData.exists() && root.child('rooms').child($room).child('meta').child('voiceEnabled').val() === true && root.child('rooms').child($room).child('members').child($playerId).exists())",
             ".validate": "!newData.exists() || (newData.hasChildren(['nickname','micEnabled','joinedAt']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('micEnabled').isBoolean())"
           }
         },
         "signals": {
           "$targetId": {
             "$signalId": {
-              ".write": "root.child('rooms').child($room).child('members').child($targetId).exists() || (!newData.exists() && !root.child('rooms').child($room).exists())",
+              ".write": "(!newData.exists() && (root.child('rooms').child($room).child('members').child($targetId).exists() || !root.child('rooms').child($room).exists())) || (newData.exists() && root.child('rooms').child($room).child('meta').child('voiceEnabled').val() === true && root.child('rooms').child($room).child('members').child($targetId).exists())",
               ".validate": "!newData.exists() || (newData.hasChildren(['from','type']) && newData.child('from').isString() && root.child('rooms').child($room).child('members').child(newData.child('from').val()).exists() && (newData.child('type').val() === 'offer' || newData.child('type').val() === 'answer' || newData.child('type').val() === 'candidate'))"
             }
           }
