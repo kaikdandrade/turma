@@ -1134,3 +1134,353 @@ input[type="file"]::file-selector-button {
   .feedback-summary-row strong { white-space: normal; }
   .math-answer-field { min-height: 58px; font-size: 1rem; }
 }
+
+/* v10 - lobby content manager, locked invite code and player alignment */
+.join-code-status {
+  display: block;
+  margin-top: 7px;
+  color: #9ceefa;
+  font-size: .72rem;
+  font-weight: 700;
+}
+.join-code-status[hidden] { display: none !important; }
+#joinCode.invite-code-locked {
+  pointer-events: none;
+  cursor: default;
+  color: #dff9ff;
+  background:
+    linear-gradient(135deg, rgba(18, 223, 242, .085), rgba(29, 99, 255, .08)),
+    rgba(2, 20, 62, .58);
+  border-color: rgba(92, 224, 246, .25);
+  box-shadow: none;
+}
+#joinCode.invite-code-locked:focus { box-shadow: none; }
+
+.player-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.player-leading {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.player-leading .player-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
+}
+.player-leading .player-name {
+  max-width: none;
+  text-align: left;
+}
+.player-score {
+  justify-self: end;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lobby-page {
+  display: grid;
+  gap: 20px;
+}
+.lobby-hero-state {
+  min-height: 390px;
+}
+.lobby-content-manager {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 20px;
+  background: rgba(255,255,255,.035);
+  border: 1px solid rgba(255,255,255,.065);
+}
+.lobby-content-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255,255,255,.065);
+}
+.lobby-content-heading h3 {
+  margin: 4px 0 0;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+.content-status {
+  max-width: 48%;
+  color: #a8caef;
+  font-size: .75rem;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.lobby-question-builder {
+  display: grid;
+  gap: 13px;
+}
+.question-points-field {
+  width: min(360px, 100%);
+}
+.points-control { width: 100%; }
+.owner-question-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.question-points-badge {
+  color: #fff2a8;
+  border-color: rgba(255, 211, 57, .18);
+  background: rgba(255, 211, 57, .07);
+}
+.lobby-question-bank {
+  max-height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+}
+.content-manager-grid {
+  display: grid;
+  gap: 14px;
+}
+.pdf-manager-grid {
+  grid-template-columns: minmax(0, 1.5fr) minmax(220px, .75fr);
+  align-items: end;
+}
+.content-manager-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 700px) {
+  .pdf-manager-grid { grid-template-columns: 1fr; }
+  .lobby-content-heading { align-items: flex-start; flex-direction: column; }
+  .content-status { max-width: 100%; text-align: left; }
+  .player-row { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* v11 - correcoes de Google, convite, lobby e bloco externo de conteudo */
+.google-button img.google-g {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  max-width: 20px;
+  object-fit: contain;
+  flex: 0 0 20px;
+}
+.google-button-compact {
+  min-width: 158px;
+  min-height: 42px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, .14);
+}
+.entry-google-card-v11 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255,255,255,.075), rgba(18,223,242,.045));
+  border: 1px solid rgba(155, 226, 255, .13);
+}
+.entry-google-card-copy { min-width: 0; }
+.entry-google-card-copy strong { display: block; margin-bottom: 4px; font-size: .91rem; }
+.entry-google-card-copy span { display: block; color: #a9c8f0; font-size: .76rem; line-height: 1.42; }
+.entry-google-card-v11 .google-button { min-width: 205px; min-height: 48px; }
+
+.invite-code-card {
+  display: grid;
+  gap: 5px;
+  padding: 15px 16px;
+  border-radius: 17px;
+  background:
+    linear-gradient(135deg, rgba(18, 223, 242, .11), rgba(7, 91, 255, .09)),
+    rgba(3, 23, 68, .66);
+  border: 1px solid rgba(91, 226, 246, .3);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.025);
+  cursor: default;
+  user-select: none;
+}
+.invite-code-card[hidden] { display: none !important; }
+.invite-code-card-label {
+  color: #9feffa;
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.invite-code-card strong {
+  color: #f5fdff;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: 1.55rem;
+  line-height: 1;
+  letter-spacing: .14em;
+}
+.invite-code-card small { color: #a9c8f0; font-size: .72rem; line-height: 1.4; }
+
+.room-layout {
+  grid-template-columns: minmax(0, 1fr) 310px;
+  align-items: start;
+}
+.game-panel { grid-column: 1; }
+.players-panel { grid-column: 2; }
+.lobby-content-panel {
+  width: 100%;
+  margin-top: 18px;
+  padding: 20px;
+  overflow: hidden;
+}
+.lobby-content-panel[hidden] { display: none !important; }
+.lobby-content-panel .lobby-content-manager {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.lobby-content-panel .lobby-question-bank {
+  max-height: 520px;
+}
+.lobby-content-panel .question-builder {
+  background: rgba(255,255,255,.03);
+}
+
+.pdf-upload-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(255,255,255,.04);
+  border: 1px solid rgba(255,255,255,.06);
+  color: #bdd8f5;
+  font-size: .76rem;
+}
+.pdf-upload-status strong { color: #eaf8ff; overflow-wrap: anywhere; }
+.pdf-upload-help {
+  margin: 0;
+  color: #88add8;
+  font-size: .72rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .room-layout { grid-template-columns: 1fr; }
+  .game-panel, .players-panel { grid-column: 1; }
+  .players-panel { position: static; }
+  .entry-google-card-v11 { grid-template-columns: 1fr; }
+  .entry-google-card-v11 .google-button { width: 100%; }
+}
+
+@media (max-width: 560px) {
+  .google-button-compact span { display: none; }
+  .google-button-compact { min-width: 44px; width: 44px; padding: 8px; }
+  .entry-google-card-v11 { padding: 13px; }
+  .invite-code-card strong { font-size: 1.35rem; }
+  .lobby-content-panel { padding: 15px; }
+}
+
+
+/* v12 - layout, scrollbars, convite, ritmo e pequenos ajustes */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 214, 239, .72) rgba(2, 17, 51, .62);
+}
+body,
+.settings-dialog .dialog-content,
+.lobby-question-bank,
+.pdf-answer-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 214, 239, .72) rgba(2, 17, 51, .62);
+}
+
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track {
+  background: rgba(2, 17, 51, .56);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(58, 226, 244, .86), rgba(45, 119, 255, .82));
+  border: 2px solid rgba(2, 17, 51, .72);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(105, 239, 251, .96), rgba(76, 143, 255, .94));
+}
+
+#joinCodeInputGroup[hidden],
+.field-group[hidden] { display: none !important; }
+
+/* Em telas grandes: jogadores à esquerda, lobby à direita. */
+.room-layout { grid-template-columns: 310px minmax(0, 1fr); }
+.players-panel { grid-column: 1; grid-row: 1; }
+.game-panel { grid-column: 2; grid-row: 1; }
+
+#ownerAddOptionButton { margin-top: 10px; }
+
+.settings-options-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.settings-options-three .rhythm-card {
+  min-width: 0;
+  min-height: 112px;
+  align-items: flex-start;
+}
+.settings-options-three .rhythm-card > div {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.settings-options-three .rhythm-card strong { display: block; }
+.settings-options-three .rhythm-card span {
+  display: block;
+  margin-top: 4px;
+  color: #8fb3e8;
+  font-size: .7rem;
+  line-height: 1.4;
+}
+.switch-card.is-disabled,
+.timer-value-field.is-disabled {
+  opacity: .42;
+  cursor: not-allowed;
+  filter: saturate(.55);
+}
+.switch-card.is-disabled input,
+.timer-value-field.is-disabled input,
+.timer-value-field.is-disabled button { cursor: not-allowed; }
+
+.timer-fields-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+.timer-fields-inline .compact-number-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.settings-dialog .dialog-content {
+  scrollbar-gutter: stable;
+}
+
+@media (max-width: 900px) {
+  .room-layout { grid-template-columns: 1fr; }
+  .players-panel { grid-column: 1; grid-row: 1; }
+  .game-panel { grid-column: 1; grid-row: 2; }
+  .settings-options-three { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .timer-fields-inline { grid-template-columns: 1fr; }
+  *::-webkit-scrollbar { width: 7px; height: 7px; }
+}

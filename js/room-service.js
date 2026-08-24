@@ -1,7 +1,6 @@
 import {
   auth,
   db,
-  storage,
   ref,
   get,
   set,
@@ -11,9 +10,6 @@ import {
   push,
   serverTimestamp,
   runTransaction,
-  storageRef,
-  uploadBytes,
-  getDownloadURL,
   remove,
   isGoogleUser
 } from "./firebase-service.js";
@@ -57,9 +53,8 @@ export async function createRoom({ roomName, nickname }) {
     answerSeconds: 60,
     scoringEnabled: true,
     usePdfTimer: true,
-    pdfUrl: "",
     pdfName: "",
-    pdfStoragePath: "",
+    pdfSource: "",
     pdfQuestionCount: 7,
     pdfAnswerSeconds: 1800,
     totalQuestions: 0,
@@ -87,7 +82,7 @@ export async function joinPlayer(code, playerId, nickname, { google = false } = 
   const memberRef = ref(db, `rooms/${code}/members/${playerId}`);
   const memberSnap = await get(memberRef);
   const playersSnap = await get(ref(db, `rooms/${code}/players`));
-  const activeCount = playersSnap.exists() ? playersSnap.numChildren() : 0;
+  const activeCount = Object.keys(playersSnap.val() || {}).length;
 
   if (!memberSnap.exists()) {
     if (meta.phase !== "lobby") throw new Error("A partida já começou. Novos jogadores não podem entrar agora.");
@@ -139,13 +134,14 @@ async function deleteRoomData(code) {
   await Promise.allSettled([
     remove(ref(db, `roomSecrets/${code}`)),
     remove(ref(db, `scores/${code}`)),
-    remove(ref(db, `roomRegistry/${code}`))
+    remove(ref(db, `roomRegistry/${code}`)),
+    remove(ref(db, `roomFiles/${code}`))
   ]);
 }
 
 export async function cleanupRoomIfEmpty(code) {
   const playersSnap = await get(ref(db, `rooms/${code}/players`));
-  if (!playersSnap.exists() || playersSnap.numChildren() === 0) {
+  if (Object.keys(playersSnap.val() || {}).length === 0) {
     await deleteRoomData(code);
     return true;
   }
@@ -173,19 +169,84 @@ export async function leaveRoom(code, playerId) {
   await cleanupRoomIfEmpty(code);
 }
 
+const PDF_MAX_BYTES = 4 * 1024 * 1024;
+const PDF_CHUNK_SIZE = 240000;
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      const commaIndex = dataUrl.indexOf(",");
+      if (commaIndex < 0) return reject(new Error("Não foi possível preparar o PDF."));
+      resolve(dataUrl.slice(commaIndex + 1));
+    };
+    reader.onerror = () => reject(new Error("Não foi possível ler o PDF selecionado."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function splitBase64IntoChunks(base64) {
+  const chunks = {};
+  let index = 0;
+  for (let offset = 0; offset < base64.length; offset += PDF_CHUNK_SIZE) {
+    chunks[String(index).padStart(3, "0")] = base64.slice(offset, offset + PDF_CHUNK_SIZE);
+    index++;
+  }
+  return chunks;
+}
+
 export async function uploadRoomPdf(code, file) {
   const user = auth.currentUser;
   if (!isGoogleUser(user)) throw new Error("Apenas o dono autenticado pode enviar o PDF.");
   if (!(file instanceof File)) throw new Error("Selecione um arquivo PDF.");
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("O arquivo precisa estar em formato PDF.");
-  if (file.size > 15 * 1024 * 1024) throw new Error("O PDF pode ter no máximo 15 MB.");
+  if (file.size > PDF_MAX_BYTES) throw new Error("Para manter o projeto gratuito, o PDF pode ter no máximo 4 MB.");
 
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
   if (!meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da sala pode enviar o PDF.");
-  const path = `room-pdfs/${user.uid}/${code}/${Date.now()}.pdf`;
-  const fileRef = storageRef(storage, path);
-  await uploadBytes(fileRef, file, { contentType: "application/pdf" });
-  return { url: await getDownloadURL(fileRef), path, name: file.name };
+
+  const base64 = await fileToBase64(file);
+  const chunks = splitBase64IntoChunks(base64);
+  const chunkCount = Object.keys(chunks).length;
+  const payload = {
+    ownerUid: user.uid,
+    name: file.name,
+    mime: "application/pdf",
+    size: file.size,
+    encoding: "base64-chunks",
+    chunkCount,
+    chunks,
+    updatedAt: await getServerNow()
+  };
+
+  try {
+    await set(ref(db, `roomFiles/${code}/pdf`), payload);
+  } catch (error) {
+    console.error("Realtime Database PDF upload error", error);
+    throw new Error("Não foi possível compartilhar o PDF pelo Realtime Database. Verifique as regras e a conexão.");
+  }
+
+  return {
+    name: file.name,
+    source: "realtime",
+    path: `roomFiles/${code}/pdf`
+  };
+}
+
+export async function getRoomPdfSource(code) {
+  const snap = await get(ref(db, `roomFiles/${code}/pdf`));
+  if (!snap.exists()) return "";
+  const data = snap.val() || {};
+
+  // Compatibilidade com PDFs salvos pela versão anterior diretamente como data URL.
+  if (data.dataUrl) return String(data.dataUrl);
+
+  const chunks = data.chunks || {};
+  const keys = Object.keys(chunks).sort();
+  if (!keys.length) return "";
+  const base64 = keys.map((key) => String(chunks[key] || "")).join("");
+  return `data:application/pdf;base64,${base64}`;
 }
 
 export async function updateRoomSettings(code, patch) {
@@ -207,6 +268,7 @@ export async function ownerAddQuestion(code, payload) {
   const question = {
     type: payload.type,
     text: payload.text,
+    points: Math.max(0, Math.min(10000, Number(payload.points ?? 100))),
     createdAt: await getServerNow()
   };
   if (payload.type === "multiple") question.options = payload.options;
@@ -286,7 +348,8 @@ async function startQuestionGame(code, meta, players) {
 }
 
 async function startPdfGame(code, meta, players) {
-  if (!meta.pdfUrl) throw new Error("Anexe um PDF antes de iniciar.");
+  const pdfSource = await getRoomPdfSource(code, meta);
+  if (!pdfSource) throw new Error("Anexe um PDF antes de iniciar.");
   if (!Number(meta.pdfQuestionCount)) throw new Error("Informe a quantidade de respostas do PDF.");
   const now = await getServerNow();
   const writes = {};
@@ -371,9 +434,9 @@ export async function finalizeQuestionGame(code) {
         const response = responses[qid]?.[playerId];
         if (!response || response.timedOut) continue;
         if (question.type === "multiple") {
-          if (Number(response.value) === Number(keys[qid]?.correctIndex)) scores[playerId] += 100;
+          if (Number(response.value) === Number(keys[qid]?.correctIndex)) scores[playerId] += Number(question.points ?? 100);
         } else if (String(response.value || "").trim()) {
-          scores[playerId] += 100;
+          scores[playerId] += Number(question.points ?? 100);
         }
       }
     }

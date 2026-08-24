@@ -17,6 +17,7 @@ import {
   leaveRoom,
   cleanupAbandonedRooms,
   uploadRoomPdf,
+  getRoomPdfSource,
   updateRoomSettings,
   ownerAddQuestion,
   ownerRemoveQuestion,
@@ -65,6 +66,7 @@ const state = {
   current: null,
   settingsOptions: ["", "", "", ""],
   settingsCorrect: 0,
+  settingsPoints: 100,
   settingsQuestionType: "multiple",
   authReady: false
 };
@@ -75,7 +77,14 @@ const gameContent = $("#gameContent");
 const phaseHeader = $("#phaseHeader");
 const playerList = $("#playerList");
 const authArea = $("#authArea");
+const lobbyContentPanel = $("#lobbyContentPanel");
 const settingsDialog = $("#settingsDialog");
+
+
+function disableInputAutocomplete() {
+  $$('form').forEach((form) => form.setAttribute('autocomplete', 'off'));
+  $$('input').forEach((input) => input.setAttribute('autocomplete', 'off'));
+}
 
 function toast(message, type = "") {
   const el = document.createElement("div");
@@ -136,9 +145,22 @@ async function copyPlainText(text) {
 
 function renderAuth() {
   if (!isGoogleUser(state.user)) {
-    const button = `<button class="btn btn-google google-button" data-google-login type="button"><img src="./assets/google-g-logo.png" alt=""><span>Entrar com Google</span></button>`;
-    authArea.innerHTML = button;
-    $("#entryGoogleArea").innerHTML = `<div class="entry-google-card"><strong>Quer criar uma sala?</strong><span>Entre com sua conta Google.</span>${button}</div>`;
+    authArea.innerHTML = `
+      <button class="btn btn-google google-button google-button-compact" data-google-login type="button">
+        <img class="google-g" src="./assets/google-g-logo.png" alt="">
+        <span>Entrar com Google</span>
+      </button>`;
+    $("#entryGoogleArea").innerHTML = `
+      <div class="entry-google-card-v11">
+        <div class="entry-google-card-copy">
+          <strong>Quer criar uma sala?</strong>
+          <span>O login com Google é necessário somente para criar e administrar uma sala.</span>
+        </div>
+        <button class="btn btn-google google-button" data-google-login type="button">
+          <img class="google-g" src="./assets/google-g-logo.png" alt="">
+          <span>Entrar com Google</span>
+        </button>
+      </div>`;
     $$('[data-google-login]').forEach((el) => el.addEventListener("click", handleGoogleLogin));
   } else {
     authArea.innerHTML = `
@@ -189,10 +211,33 @@ function activateJoinTab() {
   $("#createPanel").classList.remove("active");
 }
 function applyInviteMode() {
+  const inputGroup = $("#joinCodeInputGroup");
+  const input = $("#joinCode");
+  const inviteCard = $("#joinCodeInviteCard");
+  const inviteValue = $("#joinCodeInviteValue");
   const code = inviteCodeFromUrl();
-  if (!code) return;
+
+  if (!code) {
+    inputGroup.hidden = false;
+    inputGroup.style.display = "";
+    inviteCard.hidden = true;
+    input.disabled = false;
+    input.readOnly = false;
+    input.required = true;
+    input.value = normalizeCode(input.value || "");
+    $("#joinPanelTitle").textContent = "Use o código da sala";
+    return;
+  }
+
   activateJoinTab();
-  $("#joinCode").value = code;
+  input.value = code;
+  input.disabled = true;
+  input.readOnly = true;
+  input.required = false;
+  inputGroup.hidden = true;
+  inputGroup.style.display = "none";
+  inviteValue.textContent = code;
+  inviteCard.hidden = false;
   $("#joinPanelTitle").textContent = "Entrar por convite";
   setTimeout(() => $("#joinNickname")?.focus(), 60);
 }
@@ -209,6 +254,8 @@ async function showHome({ leave = false } = {}) {
   state.playerId = null;
   homeView.classList.add("active");
   roomView.classList.remove("active");
+  lobbyContentPanel.hidden = true;
+  lobbyContentPanel.innerHTML = "";
   history.replaceState({}, "", "./arena.html");
   applyInviteMode();
 }
@@ -241,18 +288,34 @@ function setupRoomListeners(code) {
     $("#openSettingsButton").hidden = !isOwner();
     renderPhaseHeader();
     if (phaseChanged || !gameContent.dataset.phase) await renderPhase(true);
+    else if (meta.phase === "lobby") {
+      renderLobby();
+      renderLobbyContentPanel();
+    }
     if (settingsDialog.open) paintSettingsFromState();
   }));
   state.unsubs.push(listenPlayers(code, async (players) => {
     state.players = players;
     renderPlayers();
-    if (state.meta?.phase === "lobby") renderLobby();
     if (isOwner() && state.meta?.phase === "answering") await finalizeQuestionGame(code);
     if (isOwner() && state.meta?.phase === "pdfAnswering") await finalizePdfGame(code);
   }));
   state.unsubs.push(listenScores(code, (scores) => { state.scores = scores; renderPlayers(); if (state.meta?.phase === "finished") renderFinished(); }));
-  state.unsubs.push(listenQuestions(code, (questions) => { state.questions = questions; if (settingsDialog.open) renderOwnerQuestionBank(); }));
-  state.unsubs.push(listenQuestionFeedback(code, (feedback) => { state.feedback = feedback; if (settingsDialog.open) renderOwnerQuestionBank(); if (state.meta?.phase === "answering") updateQuestionFeedbackUI(); }));
+  state.unsubs.push(listenQuestions(code, (questions) => {
+    state.questions = questions;
+    if (state.meta?.phase === "lobby") {
+      renderLobby();
+      renderLobbyContentPanel();
+    } else {
+      renderOwnerQuestionBank();
+    }
+  }));
+  state.unsubs.push(listenQuestionFeedback(code, (feedback) => {
+    state.feedback = feedback;
+    if (state.meta?.phase === "lobby") renderLobbyContentPanel();
+    else renderOwnerQuestionBank();
+    if (state.meta?.phase === "answering") updateQuestionFeedbackUI();
+  }));
   state.unsubs.push(listenProgress(code, async (progress) => {
     state.progress = progress;
     renderPlayers();
@@ -297,8 +360,13 @@ function renderPlayers() {
   $("#playerCountLabel").textContent = `${players.length}/10`;
   playerList.innerHTML = players.map((p, i) => `
     <div class="player-row ${p.id === state.playerId ? "highlight" : ""}">
-      <span class="player-position">${i + 1}º</span>
-      <div class="player-meta"><div class="player-name">${escapeHtml(p.nickname || "Jogador")}${p.id === state.playerId ? " (você)" : ""}</div>${state.meta?.phase !== "lobby" ? `<div class="player-progress">${p.completed}/${p.total || 0} concluídas</div>` : ""}</div>
+      <div class="player-leading">
+        <span class="player-position">${i + 1}º</span>
+        <div class="player-meta">
+          <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${p.id === state.playerId ? " (você)" : ""}</div>
+          ${state.meta?.phase !== "lobby" ? `<div class="player-progress">${p.completed}/${p.total || 0} concluídas</div>` : ""}
+        </div>
+      </div>
       <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
     </div>`).join("") || '<div class="empty-note">Nenhum jogador na sala.</div>';
 }
@@ -320,33 +388,203 @@ async function renderPhase(force = false) {
   gameContent.dataset.phase = state.meta.phase;
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
-  if (state.meta.phase === "lobby") renderLobby();
-  else if (state.meta.phase === "answering") await renderCurrentQuestion();
-  else if (state.meta.phase === "pdfAnswering") await renderPdfActivity();
-  else if (state.meta.phase === "finished") renderFinished();
+  if (state.meta.phase === "lobby") {
+    renderLobby();
+    renderLobbyContentPanel();
+  } else {
+    lobbyContentPanel.hidden = true;
+    lobbyContentPanel.innerHTML = "";
+    if (state.meta.phase === "answering") await renderCurrentQuestion();
+    else if (state.meta.phase === "pdfAnswering") await renderPdfActivity();
+    else if (state.meta.phase === "finished") renderFinished();
+  }
 }
 
 function renderLobby() {
   if (!state.meta) return;
-  const contentCount = state.meta.activityMode === "pdf" ? (state.meta.pdfUrl ? `${state.meta.pdfQuestionCount} respostas` : "PDF não anexado") : `${Object.keys(state.questions).length} questões`;
+  const hasPdf = Boolean(state.meta.pdfSource === "realtime" && state.meta.pdfName);
+  const contentCount = state.meta.activityMode === "pdf"
+    ? (hasPdf ? `${state.meta.pdfQuestionCount} respostas` : "PDF não anexado")
+    : `${Object.keys(state.questions).length} questões`;
+
   gameContent.innerHTML = `
-    <div class="center-state"><div class="center-state-inner">
-      <img class="lobby-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
-      <h2>${isOwner() ? "Sala pronta para começar" : "Aguardando o início"}</h2>
-      <p>${isOwner() ? "Revise o conteúdo nas configurações e inicie quando a turma estiver pronta." : "O criador da sala está preparando a atividade."}</p>
-      <div class="settings-summary settings-summary-v9">
-        <div class="summary-item"><span>Formato</span><strong>${state.meta.activityMode === "pdf" ? "PDF" : "Banco de questões"}</strong></div>
-        <div class="summary-item"><span>Conteúdo</span><strong>${contentCount}</strong></div>
-        <div class="summary-item"><span>Tempo</span><strong>${state.meta.activityMode === "pdf" ? (state.meta.usePdfTimer === false ? "Sem limite" : `${Math.round(Number(state.meta.pdfAnswerSeconds || 0)/60)} min`) : (state.meta.useAnswerTimer === false ? "Sem limite" : `${state.meta.answerSeconds}s por questão`)}</strong></div>
-      </div>
-      <div class="owner-actions">
-        ${isOwner() ? '<button id="startActivityButton" class="btn btn-primary" type="button">Iniciar atividade</button>' : '<span class="status-chip green">Aguardando o criador</span>'}
-      </div>
-    </div></div>`;
+    <div class="lobby-page">
+      <div class="center-state lobby-hero-state"><div class="center-state-inner">
+        <img class="lobby-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+        <h2>${isOwner() ? "Sala pronta para começar" : "Aguardando o início"}</h2>
+        <p>${isOwner() ? "Revise o conteúdo abaixo e inicie quando a turma estiver pronta." : "O criador da sala está preparando a atividade."}</p>
+        <div class="settings-summary settings-summary-v9">
+          <div class="summary-item"><span>Formato</span><strong>${state.meta.activityMode === "pdf" ? "PDF" : "Banco de questões"}</strong></div>
+          <div class="summary-item"><span>Conteúdo</span><strong>${contentCount}</strong></div>
+          <div class="summary-item"><span>Tempo</span><strong>${state.meta.activityMode === "pdf" ? (state.meta.usePdfTimer === false ? "Sem limite" : `${Math.round(Number(state.meta.pdfAnswerSeconds || 0)/60)} min`) : (state.meta.useAnswerTimer === false ? "Sem limite" : `${state.meta.answerSeconds}s por questão`)}</strong></div>
+        </div>
+        <div class="owner-actions">
+          ${isOwner() ? '<button id="startActivityButton" class="btn btn-primary" type="button">Iniciar atividade</button>' : '<span class="status-chip green">Aguardando o criador</span>'}
+        </div>
+      </div></div>
+    </div>`;
+
   $("#startActivityButton")?.addEventListener("click", async (event) => {
     setBusy(event.currentTarget, true, "Iniciando...");
     try { await startGame(state.roomCode); }
     catch (error) { toast(error.message || "Não foi possível iniciar.", "error"); setBusy(event.currentTarget, false); }
+  });
+}
+
+function renderLobbyContentPanel() {
+  if (!state.meta || state.meta.phase !== "lobby") {
+    lobbyContentPanel.hidden = true;
+    lobbyContentPanel.innerHTML = "";
+    return;
+  }
+
+  if (!isOwner()) {
+    lobbyContentPanel.hidden = true;
+    lobbyContentPanel.innerHTML = "";
+    return;
+  }
+
+  lobbyContentPanel.hidden = false;
+  lobbyContentPanel.innerHTML = renderLobbyContentManager();
+  bindLobbyContentManager();
+}
+
+
+function renderLobbyContentManager() {
+  if (state.meta.activityMode === "pdf") {
+    return `
+      <section class="lobby-content-manager">
+        <div class="lobby-content-heading">
+          <div><span class="kicker">CONTEÚDO</span><h3>Atividade em PDF</h3></div>
+          <span class="content-status">${state.meta.pdfName ? escapeHtml(state.meta.pdfName) : "Nenhum PDF anexado"}</span>
+        </div>
+        <div class="content-manager-grid pdf-manager-grid">
+          <label class="field-group">
+            <span>Selecionar PDF</span>
+            <input id="lobbyPdfFileInput" type="file" accept="application/pdf,.pdf" autocomplete="off">
+            <small class="helper">PDF de até 4 MB. O arquivo é compartilhado pelo Realtime Database.</small>
+          </label>
+          <label class="field-group">
+            <span>Quantidade de respostas</span>
+            <div class="numeric-control" data-lobby-numeric-control data-min="1" data-max="100" data-step="1">
+              <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir quantidade">-</button>
+              <div class="numeric-input-shell no-suffix"><input id="lobbyPdfQuestionCount" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="${Number(state.meta.pdfQuestionCount || 7)}"></div>
+              <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar quantidade">+</button>
+            </div>
+          </label>
+        </div>
+        <div class="content-manager-actions"><button id="saveLobbyPdfButton" class="btn btn-primary" type="button">Salvar PDF da atividade</button></div>
+      </section>`;
+  }
+
+  return `
+    <section class="lobby-content-manager">
+      <div class="lobby-content-heading">
+        <div><span class="kicker">CONTEÚDO</span><h3>Banco de questões</h3></div>
+        <span id="questionBankCount" class="content-status">${Object.keys(state.questions).length} questões</span>
+      </div>
+      <div class="question-builder panel-inset lobby-question-builder">
+        <div class="type-switch question-type-switch">
+          <button type="button" class="${state.settingsQuestionType === "multiple" ? "active" : ""}" data-owner-qtype="multiple">Múltipla escolha</button>
+          <button type="button" class="${state.settingsQuestionType === "discursive" ? "active" : ""}" data-owner-qtype="discursive">Discursiva</button>
+        </div>
+        <input id="ownerQuestionType" type="hidden" autocomplete="off" value="${state.settingsQuestionType}">
+        <label class="field-group"><span>Enunciado</span><textarea id="ownerQuestionText" maxlength="700" placeholder="Digite a questão..."></textarea></label>
+        <label id="ownerQuestionPointsField" class="field-group question-points-field" ${state.meta.scoringEnabled ? "" : "hidden"}>
+          <span>Pontos desta questão</span>
+          <div class="numeric-control points-control" data-lobby-numeric-control data-min="0" data-max="10000" data-step="10">
+            <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir pontos">-</button>
+            <div class="numeric-input-shell"><input id="ownerQuestionPoints" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" value="${Number(state.settingsPoints || 100)}"><span>pts</span></div>
+            <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar pontos">+</button>
+          </div>
+        </label>
+        <div id="ownerMultipleFields" ${state.settingsQuestionType === "multiple" ? "" : "hidden"}>
+          <div id="ownerOptionsList" class="options-list"></div>
+          <button id="ownerAddOptionButton" class="btn btn-secondary btn-small" type="button">Adicionar alternativa</button>
+          <p class="helper">Marque a alternativa correta.</p>
+        </div>
+        <button id="addQuestionToBankButton" class="btn btn-primary" type="button">Adicionar ao banco</button>
+      </div>
+      <div id="ownerQuestionBank" class="owner-question-bank lobby-question-bank"></div>
+    </section>`;
+}
+
+function setupLobbyNumericControls() {
+  $$('[data-lobby-numeric-control]', lobbyContentPanel).forEach((control) => {
+    const input = $("input", control);
+    if (!input || input.dataset.numericReady === "true") return;
+    input.dataset.numericReady = "true";
+    const min = Number(control.dataset.min || 0);
+    const max = Number(control.dataset.max || 999999);
+    const step = Number(control.dataset.step || 1);
+    input.addEventListener("input", () => { input.value = input.value.replace(/\D/g, "").slice(0, input.maxLength || 5); });
+    input.addEventListener("blur", () => { input.value = String(clampNumber(input.value, min, max, min)); });
+    $$('[data-numeric-step]', control).forEach((button) => button.addEventListener("click", () => {
+      const direction = Number(button.dataset.numericStep || 0);
+      input.value = String(clampNumber(Number(input.value || min) + direction * step, min, max, min));
+    }));
+  });
+}
+
+function bindLobbyContentManager() {
+  setupLobbyNumericControls();
+
+  if (state.meta.activityMode === "pdf") {
+    $("#saveLobbyPdfButton")?.addEventListener("click", async (event) => {
+      const file = $("#lobbyPdfFileInput")?.files?.[0];
+      const count = clampNumber($("#lobbyPdfQuestionCount")?.value, 1, 100, 7);
+      if (!file && !(state.meta.pdfSource === "realtime" && state.meta.pdfName)) return toast("Selecione um PDF.", "error");
+      setBusy(event.currentTarget, true, file ? "Enviando PDF..." : "Salvando...");
+      try {
+        let patch = { pdfQuestionCount: count };
+        let uploadMode = "realtime";
+        if (file) {
+          const uploaded = await uploadRoomPdf(state.roomCode, file);
+          uploadMode = uploaded.source;
+          patch = { ...patch, pdfName: uploaded.name, pdfSource: uploaded.source };
+        }
+        await updateRoomSettings(state.roomCode, patch);
+        toast("PDF salvo e compartilhado pela sala.", "success");
+      } catch (error) {
+        toast(error.message || "Não foi possível salvar o PDF.", "error");
+      } finally {
+        setBusy(event.currentTarget, false);
+      }
+    });
+    return;
+  }
+
+  paintOwnerOptions();
+  $$('[data-owner-qtype]', lobbyContentPanel).forEach((button) => button.addEventListener("click", () => {
+    state.settingsQuestionType = button.dataset.ownerQtype;
+    $("#ownerQuestionType").value = state.settingsQuestionType;
+    $$('[data-owner-qtype]', lobbyContentPanel).forEach((b) => b.classList.toggle("active", b === button));
+    $("#ownerMultipleFields").hidden = state.settingsQuestionType !== "multiple";
+  }));
+  $("#ownerAddOptionButton")?.addEventListener("click", () => {
+    if (state.settingsOptions.length < 6) { state.settingsOptions.push(""); paintOwnerOptions(); }
+  });
+  $("#addQuestionToBankButton")?.addEventListener("click", async (event) => {
+    const text = $("#ownerQuestionText")?.value.trim() || "";
+    if (text.length < 5) return toast("Escreva um enunciado mais completo.", "error");
+    const points = state.meta.scoringEnabled ? clampNumber($("#ownerQuestionPoints")?.value, 0, 10000, 100) : 100;
+    let payload = { type: state.settingsQuestionType, text, points };
+    if (payload.type === "multiple") {
+      const options = state.settingsOptions.map((v) => v.trim());
+      if (options.some((v) => !v)) return toast("Preencha todas as alternativas.", "error");
+      payload = { ...payload, options, correctIndex: state.settingsCorrect };
+    }
+    setBusy(event.currentTarget, true, "Adicionando...");
+    try {
+      await ownerAddQuestion(state.roomCode, payload);
+      state.settingsOptions = ["", "", "", ""];
+      state.settingsCorrect = 0;
+      state.settingsPoints = points;
+      toast("Questão adicionada.", "success");
+    } catch (error) {
+      toast(error.message, "error");
+      setBusy(event.currentTarget, false);
+    }
   });
 }
 
@@ -398,7 +636,7 @@ async function renderCurrentQuestion() {
 
   gameContent.innerHTML = `
     <div class="question-wrap individualized-question">
-      <div class="question-meta"><span>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span><span>${index} de ${total}</span></div>
+      <div class="question-meta"><span>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}${state.meta.scoringEnabled ? ` · ${Number(q.points ?? 100)} pts` : ""}</span><span>${index} de ${total}</span></div>
       <div class="question-topline">${timerHtml}</div>
       <h2 class="question-title">${escapeHtml(q.text)}</h2>
       ${feedbackButtons(current.qid)}
@@ -485,11 +723,16 @@ function bindMathToolbar(scope = document) {
 async function renderPdfActivity() {
   const existing = await getMyPdfResponse(state.roomCode, state.playerId);
   if (existing) return renderPdfWaiting();
+  const pdfSource = await getRoomPdfSource(state.roomCode, state.meta);
+  if (!pdfSource) {
+    gameContent.innerHTML = `<div class="center-state"><div class="center-state-inner"><h2>PDF indisponível</h2><p>O arquivo da atividade não pôde ser carregado. Peça ao criador da sala para anexá-lo novamente.</p></div></div>`;
+    return;
+  }
   const count = Number(state.meta.pdfQuestionCount || 1);
   const fields = Array.from({ length: count }, (_, i) => `<div class="pdf-answer-field math-pdf-field"><label><span>Resposta ${i + 1}</span><math-field id="pdfMath${i}" class="math-answer-field" virtual-keyboard-mode="manual"></math-field></label>${mathToolbar(`pdfMath${i}`)}</div>`).join("");
   gameContent.innerHTML = `
     <div class="pdf-activity-layout pdf-activity-v9">
-      <section class="pdf-viewer-card"><div class="pdf-viewer-head"><div><span class="kicker">MATERIAL</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>${state.meta.usePdfTimer !== false ? '<div id="pdfGlobalTimer" class="timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>'}</div><iframe class="pdf-frame" src="${escapeHtml(state.meta.pdfUrl)}" title="Atividade em PDF"></iframe></section>
+      <section class="pdf-viewer-card"><div class="pdf-viewer-head"><div><span class="kicker">MATERIAL</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>${state.meta.usePdfTimer !== false ? '<div id="pdfGlobalTimer" class="timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>'}</div><iframe class="pdf-frame" src="${escapeHtml(pdfSource)}" title="Atividade em PDF"></iframe></section>
       <section class="pdf-answer-card"><div class="pdf-answer-head"><div><span class="kicker">RESPOSTAS</span><h2>${count} campos</h2></div></div><div class="pdf-answer-list">${fields}</div><button id="submitPdfButton" class="btn btn-primary pdf-finish-button" type="button">Enviar todas as respostas</button></section>
     </div>`;
   bindMathToolbar(gameContent);
@@ -576,27 +819,41 @@ function paintSettingsFromState() {
   $("#settingsAnswerSeconds").value = String(state.meta.answerSeconds || 60);
   $("#scoringEnabled").checked = state.meta.scoringEnabled !== false;
   $("#usePdfTimer").checked = state.meta.usePdfTimer !== false;
-  $("#pdfQuestionCount").value = String(state.meta.pdfQuestionCount || 7);
   $("#pdfAnswerMinutes").value = String(Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800)/60)));
-  $("#currentPdfInfo").textContent = state.meta.pdfName ? `Arquivo atual: ${state.meta.pdfName}` : "Nenhum PDF anexado.";
-  syncSettingsPanels();
-  renderOwnerQuestionBank();
   const editable = state.meta.phase === "lobby";
-  $$('input, textarea, [data-owner-qtype], #ownerAddOptionButton, #addQuestionToBankButton, #saveSettingsButton', settingsDialog).forEach((el) => { if (!el.closest('.owner-question-bank')) el.disabled = !editable; });
+  $$('input, textarea, button', settingsDialog).forEach((el) => { if (!["closeSettingsButton", "cancelSettingsButton"].includes(el.id)) el.disabled = !editable; });
   $("#saveSettingsButton").hidden = !editable;
+  if (editable) syncSettingsPanels();
 }
+function setControlGroupDisabled(container, disabled) {
+  if (!container) return;
+  container.classList.toggle("is-disabled", disabled);
+  container.setAttribute("aria-disabled", disabled ? "true" : "false");
+  $$("input, button", container).forEach((el) => { el.disabled = disabled; });
+}
+
 function syncSettingsPanels() {
   const mode = $('input[name="activityMode"]:checked')?.value || "questions";
-  $("#questionBankSettings").hidden = mode !== "questions";
-  $("#pdfSettings").hidden = mode !== "pdf";
-  $("#answerTimerValueField").hidden = !$("#useAnswerTimer").checked || mode === "pdf";
-  $("#pdfTimerValueField").hidden = !$("#usePdfTimer").checked;
+  const pdfMode = mode === "pdf";
+  const questionMode = !pdfMode;
+
+  const answerSwitch = $("#useAnswerTimer");
+  const pdfSwitch = $("#usePdfTimer");
+  const answerSwitchCard = $("#questionTimerSwitchCard");
+  const pdfSwitchCard = $("#pdfTimerSwitchCard");
+  const answerField = $("#answerTimerValueField");
+  const pdfField = $("#pdfTimerValueField");
+
+  setControlGroupDisabled(answerSwitchCard, !questionMode);
+  setControlGroupDisabled(pdfSwitchCard, !pdfMode);
+  setControlGroupDisabled(answerField, !questionMode || !answerSwitch.checked);
+  setControlGroupDisabled(pdfField, !pdfMode || !pdfSwitch.checked);
 }
 
 function paintOwnerOptions() {
   const list = $("#ownerOptionsList");
   if (!list) return;
-  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><input class="option-text owner-option-text" data-owner-option="${i}" maxlength="180" value="${escapeHtml(value)}" placeholder="Alternativa ${LETTERS[i]}"><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
+  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><input class="option-text owner-option-text" autocomplete="off" data-owner-option="${i}" maxlength="180" value="${escapeHtml(value)}" placeholder="Alternativa ${LETTERS[i]}"><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
   $$('[name="ownerCorrectOption"]', list).forEach((radio) => radio.addEventListener("change", () => { state.settingsCorrect = Number(radio.value); }));
   $$('[data-owner-option]', list).forEach((input) => input.addEventListener("input", () => { state.settingsOptions[Number(input.dataset.ownerOption)] = input.value; }));
   $$('[data-owner-remove]', list).forEach((button) => button.addEventListener("click", () => {
@@ -613,7 +870,7 @@ function renderOwnerQuestionBank() {
   $("#questionBankCount").textContent = `${entries.length} ${entries.length === 1 ? "questão" : "questões"}`;
   bank.innerHTML = entries.map(([qid,q], i) => {
     const c = feedbackCounts(qid);
-    return `<article class="owner-question-card"><div class="owner-question-main"><span class="mini-badge">${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span><strong>${i+1}. ${escapeHtml(q.text)}</strong><div class="owner-question-feedback"><span>${c.likes} gostei</span><span>${c.dislikes} não gostei</span><small>A avaliação não remove a questão automaticamente.</small></div></div>${state.meta?.phase === "lobby" ? `<button class="btn btn-danger btn-small" data-remove-question="${qid}" type="button">Remover</button>` : ""}</article>`;
+    return `<article class="owner-question-card"><div class="owner-question-main"><div class="owner-question-tags"><span class="mini-badge">${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span>${state.meta?.scoringEnabled ? `<span class="mini-badge question-points-badge">${Number(q.points ?? 100)} pts</span>` : ""}</div><strong>${i+1}. ${escapeHtml(q.text)}</strong><div class="owner-question-feedback"><span>${c.likes} gostei</span><span>${c.dislikes} não gostei</span><small>A avaliação não remove a questão automaticamente.</small></div></div>${state.meta?.phase === "lobby" ? `<button class="btn btn-danger btn-small" data-remove-question="${qid}" type="button">Remover</button>` : ""}</article>`;
   }).join("") || '<div class="empty-note">Nenhuma questão cadastrada ainda.</div>';
   $$('[data-remove-question]', bank).forEach((button) => button.addEventListener("click", async () => {
     try { await ownerRemoveQuestion(state.roomCode, button.dataset.removeQuestion); }
@@ -628,49 +885,10 @@ function bindSettings() {
   $$('input[name="activityMode"]').forEach((radio) => radio.addEventListener("change", syncSettingsPanels));
   $("#useAnswerTimer").addEventListener("change", syncSettingsPanels);
   $("#usePdfTimer").addEventListener("change", syncSettingsPanels);
-  $$('[data-owner-qtype]').forEach((button) => button.addEventListener("click", () => {
-    state.settingsQuestionType = button.dataset.ownerQtype;
-    $("#ownerQuestionType").value = state.settingsQuestionType;
-    $$('[data-owner-qtype]').forEach((b) => b.classList.toggle("active", b === button));
-    $("#ownerMultipleFields").hidden = state.settingsQuestionType !== "multiple";
-  }));
-  $("#ownerAddOptionButton").addEventListener("click", () => { if (state.settingsOptions.length < 6) { state.settingsOptions.push(""); paintOwnerOptions(); } });
-  $("#addQuestionToBankButton").addEventListener("click", async (event) => {
-    const text = $("#ownerQuestionText").value.trim();
-    if (text.length < 5) return toast("Escreva um enunciado mais completo.", "error");
-    let payload = { type: state.settingsQuestionType, text };
-    if (payload.type === "multiple") {
-      const options = state.settingsOptions.map((v) => v.trim());
-      if (options.some((v) => !v)) return toast("Preencha todas as alternativas.", "error");
-      payload = { ...payload, options, correctIndex: state.settingsCorrect };
-    }
-    setBusy(event.currentTarget, true, "Adicionando...");
-    try {
-      await ownerAddQuestion(state.roomCode, payload);
-      $("#ownerQuestionText").value = "";
-      state.settingsOptions = ["", "", "", ""];
-      state.settingsCorrect = 0;
-      paintOwnerOptions();
-      toast("Questão adicionada.", "success");
-    } catch (error) { toast(error.message, "error"); }
-    finally { setBusy(event.currentTarget, false); }
-  });
   $("#settingsForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (state.meta.phase !== "lobby") return settingsDialog.close();
     const mode = $('input[name="activityMode"]:checked')?.value || "questions";
-    let pdfData = {};
-    const file = $("#pdfFileInput").files?.[0];
-    if (file) {
-      setBusy($("#saveSettingsButton"), true, "Enviando PDF...");
-      try {
-        const uploaded = await uploadRoomPdf(state.roomCode, file);
-        pdfData = { pdfUrl: uploaded.url, pdfName: uploaded.name, pdfStoragePath: uploaded.path };
-      } catch (error) {
-        setBusy($("#saveSettingsButton"), false);
-        return toast(error.message || "Não foi possível enviar o PDF.", "error");
-      }
-    }
     const patch = {
       roomName: cleanRoomName($("#settingsRoomName").value),
       activityMode: mode,
@@ -678,16 +896,19 @@ function bindSettings() {
       answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 600, 60),
       scoringEnabled: $("#scoringEnabled").checked,
       usePdfTimer: $("#usePdfTimer").checked,
-      pdfQuestionCount: clampNumber($("#pdfQuestionCount").value, 1, 100, 7),
-      pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60,
-      ...pdfData
+      pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60
     };
     if (patch.roomName.length < 3) return toast("O nome da sala precisa ter pelo menos 3 caracteres.", "error");
-    if (mode === "pdf" && !(pdfData.pdfUrl || state.meta.pdfUrl)) return toast("Anexe um PDF antes de selecionar esse formato.", "error");
     setBusy($("#saveSettingsButton"), true, "Salvando...");
-    try { await updateRoomSettings(state.roomCode, patch); settingsDialog.close(); toast("Configurações salvas.", "success"); }
-    catch (error) { toast(error.message, "error"); }
-    finally { setBusy($("#saveSettingsButton"), false); }
+    try {
+      await updateRoomSettings(state.roomCode, patch);
+      settingsDialog.close();
+      toast("Configurações salvas.", "success");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      setBusy($("#saveSettingsButton"), false);
+    }
   });
 }
 
@@ -720,7 +941,7 @@ $("#createForm").addEventListener("submit", async (event) => {
 });
 $("#joinForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const code = normalizeCode($("#joinCode").value);
+  const code = inviteCodeFromUrl() || normalizeCode($("#joinCode").value);
   const nickname = cleanNickname($("#joinNickname").value);
   if (code.length !== 6 || nickname.length < 2) return toast("Informe um código e um apelido válidos.", "error");
   setBusy(event.submitter, true, "Entrando...");
@@ -735,11 +956,11 @@ $("#joinForm").addEventListener("submit", async (event) => {
 $("#copyCodeButton").addEventListener("click", async () => { await copyPlainText(state.roomCode); toast("Código copiado.", "success"); });
 $("#copyRoomLinkButton").addEventListener("click", async () => { await copyPlainText(buildInviteUrl(state.roomCode)); toast("Link copiado.", "success"); });
 
+disableInputAutocomplete();
 bindHomeTabs();
 bindCodePeek();
 bindSettings();
 setupNumericControls();
-paintOwnerOptions();
 
 let authResolved = false;
 onAuthStateChanged(auth, async (user) => {

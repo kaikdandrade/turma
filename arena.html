@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260821-9">
+  <link rel="stylesheet" href="./css/styles.css?v=20260821-12">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -52,14 +52,19 @@
                 <h2 id="joinPanelTitle">Use o código da sala</h2>
               </div>
             </div>
-            <form id="joinForm" class="form-stack form-stack-room">
-              <label class="field-group">
+            <form id="joinForm" autocomplete="off" class="form-stack form-stack-room">
+              <label id="joinCodeInputGroup" class="field-group">
                 <span>Código da sala</span>
                 <input id="joinCode" name="code" maxlength="6" autocomplete="off" inputmode="text" placeholder="A7K9Q2" required>
               </label>
+              <div id="joinCodeInviteCard" class="invite-code-card" hidden aria-live="polite">
+                <span class="invite-code-card-label">Código do convite</span>
+                <strong id="joinCodeInviteValue">------</strong>
+                <small>Este código veio pelo link da sala e já está definido.</small>
+              </div>
               <label class="field-group">
                 <span>Seu apelido</span>
-                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Estudante07" required>
+                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off" placeholder="Ex.: Estudante07" required>
               </label>
               <button class="btn btn-primary btn-block btn-large" type="submit">Entrar na sala</button>
             </form>
@@ -72,14 +77,14 @@
                 <h2>Monte uma nova sala</h2>
               </div>
             </div>
-            <form id="createForm" class="form-stack form-stack-room">
+            <form id="createForm" autocomplete="off" class="form-stack form-stack-room">
               <label class="field-group">
                 <span>Nome da sala</span>
-                <input id="roomName" name="roomName" minlength="3" maxlength="40" placeholder="Ex.: Cálculo II — revisão P1" required>
+                <input id="roomName" name="roomName" minlength="3" maxlength="40" autocomplete="off" placeholder="Ex.: Cálculo II — revisão P1" required>
               </label>
               <label class="field-group">
                 <span>Seu apelido</span>
-                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname" placeholder="Ex.: Estudante07" required>
+                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off" placeholder="Ex.: Estudante07" required>
               </label>
               <button id="createRoomButton" class="btn btn-primary btn-block btn-large" type="submit">Criar sala</button>
             </form>
@@ -111,6 +116,11 @@
       </div>
 
       <div class="room-layout">
+        <section class="game-panel panel">
+          <div id="phaseHeader" class="phase-header"></div>
+          <div id="gameContent" class="game-content"></div>
+        </section>
+
         <aside class="players-panel panel">
           <div class="players-panel-header">
             <h2>Jogadores na sala</h2>
@@ -118,21 +128,18 @@
           </div>
           <div id="playerList" class="player-list"></div>
         </aside>
-
-        <section class="game-panel panel">
-          <div id="phaseHeader" class="phase-header"></div>
-          <div id="gameContent" class="game-content"></div>
-        </section>
       </div>
+
+      <section id="lobbyContentPanel" class="lobby-content-panel panel" hidden></section>
     </section>
   </main>
 
   <dialog id="settingsDialog" class="settings-dialog settings-dialog-wide">
-    <form method="dialog" class="dialog-shell" id="settingsForm">
+    <form method="dialog" class="dialog-shell" id="settingsForm" autocomplete="off">
       <div class="dialog-header">
         <div>
           <span class="kicker">CONFIGURAÇÃO</span>
-          <h2>Conteúdo da atividade</h2>
+          <h2>Configurações da sala</h2>
         </div>
         <button id="closeSettingsButton" class="dialog-close" value="cancel" aria-label="Fechar configurações" type="button">Fechar</button>
       </div>
@@ -140,123 +147,74 @@
       <div class="dialog-content form-stack">
         <label class="field-group">
           <span>Nome da sala</span>
-          <input id="settingsRoomName" maxlength="40" required>
+          <input id="settingsRoomName" maxlength="40" autocomplete="off" required>
         </label>
 
         <section class="settings-section">
           <div class="settings-section-heading">
             <strong>Formato da atividade</strong>
-            <span>Somente o criador da sala configura o conteúdo.</span>
+            <span>Escolha como a atividade será conduzida.</span>
           </div>
           <div class="activity-mode-grid">
             <label class="mode-card" for="activityModeQuestions">
-              <input id="activityModeQuestions" name="activityMode" type="radio" value="questions">
-              <div><strong>Banco de questões</strong><span>Cadastre as questões que todos deverão responder.</span></div>
+              <input id="activityModeQuestions" name="activityMode" type="radio" value="questions" autocomplete="off">
+              <div><strong>Banco de questões</strong><span>Use as questões preparadas no lobby da sala.</span></div>
             </label>
             <label class="mode-card" for="activityModePdf">
-              <input id="activityModePdf" name="activityMode" type="radio" value="pdf">
-              <div><strong>Atividade em PDF</strong><span>Anexe um PDF e defina quantas respostas serão preenchidas.</span></div>
+              <input id="activityModePdf" name="activityMode" type="radio" value="pdf" autocomplete="off">
+              <div><strong>Atividade em PDF</strong><span>Use o PDF preparado no lobby da sala.</span></div>
             </label>
           </div>
         </section>
 
-        <section class="settings-section">
+        <section class="settings-section settings-rhythm-section">
           <div class="settings-section-heading">
             <strong>Ritmo da atividade</strong>
           </div>
-          <div class="settings-options settings-options-two">
-            <label class="switch-card" for="useAnswerTimer">
-              <div><strong>Tempo por questão</strong><span>Quando ativo, cada questão recebe um limite individual.</span></div>
-              <input id="useAnswerTimer" type="checkbox">
+
+          <div class="settings-options settings-options-three">
+            <label id="questionTimerSwitchCard" class="switch-card rhythm-card" for="useAnswerTimer">
+              <div><strong>Tempo por questão</strong><span>Limite individual para cada questão do banco.</span></div>
+              <input id="useAnswerTimer" type="checkbox" autocomplete="off">
             </label>
-            <label class="switch-card" for="scoringEnabled">
-              <div><strong>Pontuação</strong><span>Somar pontos ao final da atividade.</span></div>
-              <input id="scoringEnabled" type="checkbox">
+
+            <label class="switch-card rhythm-card" for="scoringEnabled">
+              <div><strong>Pontuação</strong><span>Somar os pontos definidos nas questões.</span></div>
+              <input id="scoringEnabled" type="checkbox" autocomplete="off">
+            </label>
+
+            <label id="pdfTimerSwitchCard" class="switch-card rhythm-card" for="usePdfTimer">
+              <div><strong>Limitar tempo do PDF</strong><span>Defina um tempo total para concluir o PDF.</span></div>
+              <input id="usePdfTimer" type="checkbox" autocomplete="off">
             </label>
           </div>
-          <label id="answerTimerValueField" class="field-group timer-value-field compact-number-field">
-            <span>Tempo por questão</span>
-            <div class="numeric-control" data-numeric-control data-min="5" data-max="600" data-step="5">
-              <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
-              <div class="numeric-input-shell">
-                <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required>
-                <span>s</span>
+
+          <div class="timer-fields-inline">
+            <label id="answerTimerValueField" class="field-group timer-value-field compact-number-field">
+              <span>Tempo por questão</span>
+              <div class="numeric-control" data-numeric-control data-min="5" data-max="600" data-step="5">
+                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
+                <div class="numeric-input-shell">
+                  <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required>
+                  <span>s</span>
+                </div>
+                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
               </div>
-              <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
-            </div>
-          </label>
+            </label>
+
+            <label id="pdfTimerValueField" class="field-group timer-value-field compact-number-field">
+              <span>Tempo total do PDF</span>
+              <div class="numeric-control" data-numeric-control data-min="1" data-max="180" data-step="5">
+                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
+                <div class="numeric-input-shell">
+                  <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="30" required>
+                  <span>min</span>
+                </div>
+                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
+              </div>
+            </label>
+          </div>
         </section>
-
-        <div id="questionBankSettings" class="settings-mode-panel">
-          <section class="settings-section question-builder-section">
-            <div class="settings-section-heading">
-              <strong>Adicionar questão</strong>
-              <span>As questões só podem ser cadastradas pelo criador da sala.</span>
-            </div>
-            <div class="question-builder panel-inset">
-              <div class="type-switch question-type-switch">
-                <button type="button" class="active" data-owner-qtype="multiple">Múltipla escolha</button>
-                <button type="button" data-owner-qtype="discursive">Discursiva</button>
-              </div>
-              <input id="ownerQuestionType" type="hidden" value="multiple">
-              <label class="field-group"><span>Enunciado</span><textarea id="ownerQuestionText" maxlength="700" placeholder="Digite a questão..."></textarea></label>
-              <div id="ownerMultipleFields">
-                <div id="ownerOptionsList" class="options-list"></div>
-                <button id="ownerAddOptionButton" class="btn btn-secondary btn-small" type="button">Adicionar alternativa</button>
-                <p class="helper">Marque a alternativa correta.</p>
-              </div>
-              <button id="addQuestionToBankButton" class="btn btn-primary" type="button">Adicionar ao banco</button>
-            </div>
-          </section>
-
-          <section class="settings-section">
-            <div class="settings-section-heading bank-heading-row">
-              <div><strong>Banco de questões</strong><span id="questionBankCount">0 questões</span></div>
-            </div>
-            <div id="ownerQuestionBank" class="owner-question-bank"></div>
-          </section>
-        </div>
-
-        <div id="pdfSettings" class="settings-mode-panel" hidden>
-          <section class="settings-section">
-            <div class="settings-section-heading"><strong>Arquivo PDF</strong></div>
-            <label class="field-group">
-              <span>Selecionar PDF</span>
-              <input id="pdfFileInput" type="file" accept="application/pdf,.pdf">
-            </label>
-            <div id="currentPdfInfo" class="file-status">Nenhum PDF anexado.</div>
-          </section>
-
-          <section class="settings-section">
-            <div class="form-grid two">
-              <label class="field-group">
-                <span>Quantidade de respostas</span>
-                <div class="numeric-control" data-numeric-control data-min="1" data-max="100" data-step="1">
-                  <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir quantidade">-</button>
-                  <div class="numeric-input-shell no-suffix">
-                    <input id="pdfQuestionCount" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="7" required>
-                  </div>
-                  <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar quantidade">+</button>
-                </div>
-              </label>
-              <label id="pdfTimerValueField" class="field-group">
-                <span>Tempo total do PDF</span>
-                <div class="numeric-control" data-numeric-control data-min="1" data-max="180" data-step="5">
-                  <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
-                  <div class="numeric-input-shell">
-                    <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="30" required>
-                    <span>min</span>
-                  </div>
-                  <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
-                </div>
-              </label>
-            </div>
-            <label class="switch-card" for="usePdfTimer">
-              <div><strong>Limitar tempo do PDF</strong><span>Desative para deixar a atividade aberta até todos terminarem.</span></div>
-              <input id="usePdfTimer" type="checkbox">
-            </label>
-          </section>
-        </div>
       </div>
 
       <div class="dialog-footer">
@@ -275,6 +233,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260821-9"></script>
+  <script type="module" src="./js/arena.js?v=20260821-12-2"></script>
 </body>
 </html>

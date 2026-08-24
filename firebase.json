@@ -4,7 +4,6 @@
     "ignore": [
       "firebase.json",
       "database.rules.json",
-      "storage.rules",
       ".firebaserc",
       "README.md",
       "**/.*"
@@ -32,8 +31,5 @@
   },
   "database": {
     "rules": "database.rules.json"
-  },
-  "storage": {
-    "rules": "storage.rules"
   }
 }
