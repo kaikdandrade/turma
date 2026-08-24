@@ -1,56 +1,49 @@
-# Qlashh — versão 16
+# Qlashh — versão 17
 
 Qlashh é uma gincana de estudos multiplayer feita com HTML, CSS, JavaScript, Firebase Authentication, Firebase Realtime Database e Firebase Hosting.
 
 O projeto não usa Firebase Storage.
 
-## Novidades da v16
+## Novidades da v17
 
-### Canal de voz automático
+### Persistência de sala e atividade
 
-Quando o criador permite áudio na sala, o Qlashh tenta conectar automaticamente todos os jogadores ao canal de voz e solicita a permissão de microfone do navegador. Não existe mais o bloco separado “Canal de voz ativo”.
+- Recarregar a página não remove mais o integrante da sala.
+- O Realtime Database mantém a inscrição em `members`, enquanto `players` representa somente quem está conectado naquele momento.
+- Ao recarregar, o Qlashh restaura a sala usando o código da URL e a identidade salva no navegador.
+- O progresso das questões continua no ponto salvo no Firebase.
+- Rascunhos da questão atual e respostas ainda não enviadas do PDF são preservados no `localStorage` do navegador.
+- A sala deixa de ser apagada apenas porque todos perderam a conexão temporariamente.
 
-Os controles ficam diretamente na lista **Jogadores na sala**:
+Para realmente sair, o estudante deve usar **Sair da sala**. O criador possui **Fechar sala**.
 
-- no próprio jogador, o ícone de microfone liga/desliga o próprio microfone;
-- o microfone alterna visualmente entre parado, falando e mutado;
-- no próprio jogador, o ícone de fone permite parar de ouvir todos e voltar a ouvir;
-- nos demais jogadores, clicar no microfone muta/desmuta apenas aquele jogador para você;
-- o destaque da caixa continua indicando quem está falando.
+### Fechar sala
 
-Se o navegador bloquear a permissão de microfone, o jogador continua na sala e pode tocar no próprio ícone de microfone para tentar novamente.
+O criador pode encerrar a sala explicitamente. O Qlashh:
 
-O áudio usa WebRTC entre os navegadores. O Realtime Database é usado apenas para sinalização e estado temporário da chamada. Não existe TURN pago nesta versão.
+1. envia o estado de encerramento para os participantes;
+2. mostra um aviso de que a sala foi fechada;
+3. remove jogadores e integrantes;
+4. exclui dados da sala, pontuação, PDF, respostas privadas e sinalização do canal de voz.
 
-### Convites da sala
+### Microfone
 
-Foi adicionada uma configuração para definir se os demais integrantes podem compartilhar a sala:
+Se o dispositivo não possuir microfone, a mensagem mostrada é somente:
 
-- **Permitir convites**: jogadores podem copiar código e link;
-- **Somente o criador**: somente o criador recebe essas ações.
+`Nenhum microfone foi encontrado neste dispositivo.`
 
-No lobby, **Copiar código**, **Copiar link** e **Configurações** agora ficam em uma barra logo abaixo do cabeçalho da sala. A configuração continua disponível apenas para o criador.
+### Editor de respostas
 
-### Contagem regressiva sincronizada
+Os botões de atalhos matemáticos abaixo do campo foram removidos. O editor continua usando o teclado matemático do MathLive.
 
-Ao iniciar a atividade, uma sobreposição de contagem **5, 4, 3, 2, 1, 0** é exibida em todos os jogadores usando o horário do servidor como referência.
+- Espaço funciona dentro das linhas do editor.
+- `Shift + Enter` cria uma nova linha com outro campo matemático integrado.
+- O Enter do teclado virtual também pode criar uma nova linha.
+- Cada linha continua aceitando fórmulas, frações, raízes e demais recursos do MathLive.
 
-Os efeitos sonoros da contagem foram refeitos com um som mais forte e característico, gerado pelo próprio navegador com Web Audio API.
+### PDF
 
-### Visualizador de PDF
-
-O visualizador personalizado com PDF.js foi refinado:
-
-- documento com área maior;
-- navegação anterior/próxima;
-- campo para ir diretamente a uma página;
-- indicador de progresso do documento;
-- zoom;
-- ajuste à largura;
-- modo tela cheia;
-- toolbar e área do papel redesenhadas para o visual do Qlashh.
-
-As respostas continuam abaixo do PDF e aparecem uma por vez.
+O estado **Abrindo PDF...** ficou compacto. O visualizador só passa a ocupar a área grande depois que a primeira página estiver renderizada.
 
 ## Serviços Firebase utilizados
 
@@ -62,7 +55,7 @@ Não é utilizado Firebase Storage.
 
 ## Publicação
 
-Como `database.rules.json` foi atualizado, publique Hosting e Database:
+As regras do Realtime Database foram atualizadas. Publique com:
 
 ```bash
 firebase deploy --only hosting,database
