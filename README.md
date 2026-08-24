@@ -1,57 +1,88 @@
 # Qlash
 
-Projeto web de gincana de estudos multiplayer feito com **HTML + CSS + JavaScript + Firebase Authentication + Firebase Realtime Database**.
+Gincana de estudos multiplayer feita com **HTML + CSS + JavaScript + Firebase Authentication + Firebase Realtime Database**.
 
-## Estrutura desta versão
+## Estrutura
 
-- `index.html`: apresentação do projeto e da proposta.
-- `arena.html`: local onde a criação e a partida acontecem.
-- `assets/qlash-logo.png`: logo principal enviada pelo usuário.
-- `assets/qlash-mascot.png`: mascote/fav icon enviado pelo usuário.
+```text
+Qlash/
+├── index.html
+├── arena.html
+├── assets/
+│   ├── qlash-logo.png
+│   ├── qlash-mascot.png
+│   └── google-g-logo.png
+├── css/
+│   └── styles.css
+├── js/
+│   ├── arena.js
+│   ├── firebase-config.js
+│   ├── firebase-service.js
+│   ├── room-service.js
+│   └── utils.js
+├── database.rules.json
+├── firebase.json
+└── .firebaserc.example
+```
 
-## Mudanças pedidas e aplicadas
+## Páginas
 
-- Nome do projeto padronizado para **Qlash**.
-- Layout refeito nas cores da marca: azul, ciano e amarelo.
-- Logo principal integrada ao site.
-- Mascote integrado como favicon e imagem auxiliar.
-- Página inicial separada da arena.
-- Criação da sala agora pede **nome da sala** e **apelido**.
-- Configurações da sala foram movidas para dentro da própria sala.
-- A lista **Jogadores na sala** também reflete a ordem por pontuação, sem um ranking separado.
-- O dono da sala não precisa permanecer no topo da lista.
+### `index.html`
+Página de apresentação do Qlash. O visual foi simplificado para evitar excesso de imagens e blocos concorrendo pela atenção.
 
-## Fluxo principal
+### `arena.html`
+Página focada em ação e formulário. É nela que o usuário entra com Google, cria ou entra em salas e joga.
 
-### Criar sala
-- Requer login com Google.
-- Pede apenas:
-  - nome da sala;
-  - apelido.
+## Firebase
 
-### Entrar na sala
-- Pede apenas:
-  - código da sala;
-  - apelido.
-- O login com Google continua opcional para entrar.
+O arquivo `js/firebase-config.js` já foi preenchido com os dados públicos fornecidos para o projeto `qlashh`.
 
-### Dentro da sala
-O dono pode configurar, ainda no lobby:
-- máximo de jogadores;
-- tempo para criação de questões;
-- tempo para resposta por questão;
-- permitir apenas múltipla escolha, apenas discursiva ou ambas;
+O `databaseURL` não foi informado. O Firebase Realtime Database consegue tentar o host padrão com base no `projectId`, mas, se o banco tiver sido criado em outra região ou usar outra URL, copie a URL exata exibida em **Firebase Console > Realtime Database** e adicione ao objeto:
+
+```js
+databaseURL: "SUA_URL_EXATA_DO_REALTIME_DATABASE"
+```
+
+## Login com Google
+
+- Para **criar sala**, Google é obrigatório.
+- Para **entrar em sala**, Google é opcional.
+- Mesmo com Google conectado, o apelido da sala continua obrigatório.
+- O botão utiliza o ícone oficial colorido do Google em fundo branco.
+
+## Criação da sala
+
+Na tela inicial da arena, criar uma sala pede somente:
+
+- nome da sala;
+- apelido.
+
+As demais regras ficam dentro do lobby.
+
+## Configurações no lobby
+
+O dono da sala pode abrir **Configurações** e alterar:
+
+- nome da sala;
+- limite de 2 a 10 jogadores;
+- usar ou não cronômetro para criação de questões;
+- duração do cronômetro de criação;
+- usar ou não cronômetro por questão;
+- duração do cronômetro de resposta;
+- permitir múltipla escolha;
+- permitir discursiva;
 - ligar ou desligar pontuação.
 
-## Configurar Firebase
+Quando um cronômetro é desligado, o dono recebe um controle manual para encerrar aquela fase.
 
-1. Crie um projeto no Firebase.
-2. Adicione um app Web.
-3. Copie as credenciais para `js/firebase-config.js`.
-4. Ative **Google** em Authentication.
-5. Crie um Realtime Database e publique as regras de `database.rules.json`.
-6. Hospede os arquivos no Firebase Hosting ou em outro servidor estático.
+## Jogadores na sala
 
-## Observação
+Não existe um bloco separado de ranking durante a partida. A própria lista **Jogadores na sala** é ordenada por pontuação quando a pontuação está ativa. O dono não é forçado a permanecer na primeira posição.
 
-Como a aplicação é front-end com Firebase, este projeto é adequado para uso acadêmico, estudo em grupo e gincanas colaborativas. Não é um ambiente antifraude para competições com premiação financeira.
+## Firebase Hosting
+
+Se você utiliza Firebase CLI, publique os arquivos e as regras com sua rotina normal de deploy. `firebase.json` já aponta para `database.rules.json`.
+
+## Segurança
+
+O projeto continua sendo uma aplicação front-end com Firebase e foi pensado para estudo colaborativo. Para uma competição com premiação ou necessidade real de antifraude, correção, pontuação e validações sensíveis deveriam ser executadas em backend confiável ou Cloud Functions.
