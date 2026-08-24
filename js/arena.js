@@ -190,7 +190,9 @@ function googleButtonMarkup(id, label = "Entrar com Google") {
 
 async function handleGoogleLogin() {
   try {
-    await loginWithGoogle();
+    const user = await loginWithGoogle();
+    state.user = user;
+    renderAuth();
     toast("Login realizado com sucesso.", "success");
   } catch (error) {
     const message = error?.code === "auth/popup-closed-by-user" ? "Login cancelado." : (error.message || "Não foi possível entrar com Google.");
@@ -356,7 +358,6 @@ function renderPlayerList() {
   $("#playerCountLabel").textContent = `${online}/10`;
   const rows = orderedPlayers().map((player, index) => {
     const isMe = player.uid === state.playerId;
-    const isOwnerPlayer = player.uid === state.meta?.ownerPlayerId;
     return `
       <div class="player-row ${isMe ? "highlight" : ""}">
         <div class="player-left">
@@ -364,7 +365,6 @@ function renderPlayerList() {
           <div class="player-meta">
             <div class="player-name">${index + 1}. ${escapeHtml(player.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
             <div class="player-extra">
-              ${isOwnerPlayer ? '<span class="mini-badge">Dono</span>' : ""}
               ${!player.online ? '<span class="mini-badge">Offline</span>' : ""}
             </div>
           </div>
@@ -399,7 +399,7 @@ function renderRoomCode() {
 function renderPhaseHeader() {
   if (!state.meta) return;
   const labels = {
-    lobby: ["Aguardando jogadores e configurações", "Lobby da sala"],
+    lobby: ["", "Lobby da sala"],
     creating: ["Hora de criar perguntas", "Criação de questões"],
     answering: ["Responda antes do tempo acabar", "Questão em andamento"],
     voting: ["Discuta as respostas e vote contra o que estiver errado", "Discussão discursiva"],
@@ -414,7 +414,7 @@ function renderPhaseHeader() {
     (state.meta.phase === "answering" && state.meta.useAnswerTimer !== false) ||
     state.meta.phase === "pdfAnswering";
   phaseHeader.innerHTML = `
-    <div class="phase-title"><small>${small}</small><strong>${escapeHtml(state.meta.roomName || "Sala")} · ${title}</strong></div>
+    <div class="phase-title">${small ? `<small>${small}</small>` : ""}<strong>${escapeHtml(state.meta.roomName || "Sala")} · ${title}</strong></div>
     ${showTimer ? '<div id="phaseTimer" class="timer">00:00</div>' : ""}
   `;
   if (showTimer) startTimer();
@@ -490,7 +490,7 @@ function renderLobby() {
   gameContent.innerHTML = `
     <div class="center-state">
       <div class="center-state-inner">
-        <div class="big-icon-brand">Q</div>
+        <img class="lobby-mascot" src="./assets/qlash-mascot.png" alt="Mascote Qlash">
         <h2>${isOwner() ? "Sala pronta para começar" : "Você entrou na sala"}</h2>
         <p>${isOwner() ? "Revise as configurações e inicie quando a turma estiver pronta." : "Aguarde o dono da sala iniciar a atividade."}</p>
         <div class="settings-summary">
@@ -1196,12 +1196,32 @@ $("#toggleRoomCodeButton")?.addEventListener("click", () => {
 bindHomeTabs();
 bindSettingsDialog();
 
-onAuthStateChanged(auth, async (user) => {
+let authObserverHasFired = false;
+let restoringRoom = false;
+
+async function applyAuthenticatedUser(user) {
   state.user = user;
   renderAuth();
   if (!state.roomCode) {
     applyInviteMode();
-    await tryRestoreRoomFromUrl();
+    if (!restoringRoom) {
+      restoringRoom = true;
+      try {
+        await tryRestoreRoomFromUrl();
+      } finally {
+        restoringRoom = false;
+      }
+    }
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  authObserverHasFired = true;
+  try {
+    await applyAuthenticatedUser(user);
+  } catch (error) {
+    console.error("Falha ao restaurar a autenticação do Qlash:", error);
+    renderAuth();
   }
 });
 
@@ -1212,6 +1232,24 @@ onAuthStateChanged(auth, async (user) => {
   } catch {}
 
   applyInviteMode();
+
+  try {
+    if (typeof auth.authStateReady === "function") {
+      await auth.authStateReady();
+    }
+    if (!authObserverHasFired) {
+      await applyAuthenticatedUser(auth.currentUser);
+    } else if (auth.currentUser && state.user?.uid !== auth.currentUser.uid) {
+      await applyAuthenticatedUser(auth.currentUser);
+    }
+  } catch (error) {
+    console.error("Falha ao inicializar a sessão do Qlash:", error);
+    if (!authObserverHasFired) {
+      state.user = auth.currentUser;
+      renderAuth();
+    }
+  }
+
   if (!configLooksReady) {
     toast("Projeto criado. Agora preencha js/firebase-config.js com as credenciais do seu Firebase.");
   }
