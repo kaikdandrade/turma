@@ -74,7 +74,7 @@ export class QlashVoiceChat {
     if (this.active && this.roomCode === roomCode && this.playerId === playerId) return;
     await this.leave();
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-      throw new Error("Este navegador não oferece suporte ao voice chat do Qlashh.");
+      throw new Error("Este navegador não oferece suporte ao canal de voz do Qlashh.");
     }
 
     let stream;
@@ -365,6 +365,13 @@ export class QlashVoiceChat {
     const next = !this.remoteMuted.has(remoteId);
     this.setRemoteMuted(remoteId, next);
     return next;
+  }
+
+  resumePlayback() {
+    for (const audio of this.remoteAudios.values()) {
+      audio.play?.().catch(() => {});
+    }
+    this.analyserContext?.resume?.().catch(() => {});
   }
 
   setMasterMuted(muted) {

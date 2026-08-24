@@ -98,22 +98,20 @@
       <div class="room-layout">
         <section class="game-panel panel">
           <div id="phaseHeader" class="phase-header"></div>
+          <div id="roomHeaderActions" class="room-header-actions" aria-label="Ações da sala" hidden>
+            <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
+            <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
+            <button id="openSettingsButton" class="btn btn-primary btn-small" type="button">Configurações</button>
+          </div>
           <div id="gameContent" class="game-content"></div>
         </section>
 
         <div class="room-side-column">
-          <section class="room-actions-panel panel" aria-label="Ações da sala">
-            <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
-            <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
-            <button id="openSettingsButton" class="btn btn-primary btn-small" type="button" hidden>Configurações</button>
-          </section>
-
           <aside class="players-panel panel">
             <div class="players-panel-header">
               <h2>Jogadores na sala</h2>
               <strong id="playerCountLabel" class="player-count">0/10</strong>
             </div>
-            <div id="voiceControls" class="voice-controls" aria-live="polite"></div>
             <div id="playerList" class="player-list"></div>
           </aside>
         </div>
@@ -177,6 +175,25 @@
           </div>
         </section>
 
+        <section class="settings-section">
+          <div class="settings-section-heading">
+            <strong>Convites da sala</strong>
+            <span>Defina se os demais jogadores podem compartilhar o código ou o link desta sala.</span>
+          </div>
+          <div class="custom-radio-grid">
+            <label class="custom-radio-card" for="participantInvitesAllowed">
+              <input id="participantInvitesAllowed" name="inviteMode" type="radio" value="enabled" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
+              <div><strong>Permitir convites</strong><span>Todos podem copiar o código e o link da sala.</span></div>
+            </label>
+            <label class="custom-radio-card" for="participantInvitesOwnerOnly">
+              <input id="participantInvitesOwnerOnly" name="inviteMode" type="radio" value="owner-only" autocomplete="off">
+              <span class="custom-radio-indicator" aria-hidden="true"></span>
+              <div><strong>Somente o criador</strong><span>Apenas o criador pode copiar o código ou o link.</span></div>
+            </label>
+          </div>
+        </section>
+
         <section class="settings-section settings-rhythm-section">
           <div class="settings-section-heading">
             <strong>Ritmo da atividade</strong>
@@ -234,6 +251,15 @@
     </form>
   </dialog>
 
+  <div id="countdownOverlay" class="countdown-overlay" hidden aria-live="assertive">
+    <div class="countdown-overlay-card">
+      <img src="./assets/qlash-mascot.png" alt="Qlashh" class="countdown-overlay-mascot">
+      <span class="kicker">PREPARE-SE</span>
+      <strong id="countdownOverlayNumber" class="countdown-overlay-number">5</strong>
+      <span class="countdown-overlay-copy">A atividade vai começar</span>
+    </div>
+  </div>
+
   <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
 
   <template id="spinnerTemplate">
@@ -243,6 +269,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260821-15"></script>
+  <script type="module" src="./js/arena.js?v=20260821-16"></script>
 </body>
 </html>

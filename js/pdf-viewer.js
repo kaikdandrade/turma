@@ -38,7 +38,12 @@ export class QlashPdfViewer {
     this.destroyed = false;
     this.boundResize = () => {
       clearTimeout(this.resizeTimer);
-      this.resizeTimer = setTimeout(() => this.renderPage(), 160);
+      this.resizeTimer = setTimeout(() => this.renderPage(), 150);
+    };
+    this.boundFullscreen = () => {
+      this.updateFullscreenButton();
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => this.renderPage(), 120);
     };
   }
 
@@ -52,35 +57,50 @@ export class QlashPdfViewer {
       this.updateToolbar();
       await this.renderPage();
       window.addEventListener("resize", this.boundResize);
+      document.addEventListener("fullscreenchange", this.boundFullscreen);
     } catch (error) {
       console.error("Qlashh PDF viewer error", error);
-      this.root.innerHTML = `<div class="custom-pdf-error"><strong>Não foi possível abrir o PDF.</strong><span>Tente recarregar a atividade ou peça ao dono da sala para anexar o arquivo novamente.</span></div>`;
+      this.root.innerHTML = `<div class="custom-pdf-error"><strong>Não foi possível abrir o PDF.</strong><span>Tente recarregar a atividade ou peça ao criador da sala para anexar o arquivo novamente.</span></div>`;
       this.onError(error);
     }
   }
 
   paintShell() {
     this.root.innerHTML = `
-      <div class="custom-pdf-shell">
+      <div class="custom-pdf-shell" data-pdf-shell>
         <div class="custom-pdf-toolbar">
           <div class="custom-pdf-file">
             <span class="custom-pdf-label">PDF</span>
-            <strong>${this.escape(this.filename)}</strong>
+            <div class="custom-pdf-file-copy">
+              <strong>${this.escape(this.filename)}</strong>
+              <span>Visualizador Qlashh</span>
+            </div>
           </div>
+
+          <div class="custom-pdf-nav">
+            <button class="pdf-control-button compact" type="button" data-pdf-action="previous" aria-label="Página anterior">‹</button>
+            <label class="custom-pdf-page-field">
+              <span>Página</span>
+              <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="1" data-pdf-page-input aria-label="Número da página">
+              <small data-pdf-page-total>/ 1</small>
+            </label>
+            <button class="pdf-control-button compact" type="button" data-pdf-action="next" aria-label="Próxima página">›</button>
+          </div>
+
           <div class="custom-pdf-controls">
-            <button class="pdf-control-button" type="button" data-pdf-action="previous">Anterior</button>
-            <span class="custom-pdf-page" data-pdf-page-label>1 / 1</span>
-            <button class="pdf-control-button" type="button" data-pdf-action="next">Próxima</button>
-            <span class="custom-pdf-divider"></span>
             <button class="pdf-control-button compact" type="button" data-pdf-action="zoom-out" aria-label="Diminuir zoom">−</button>
             <span class="custom-pdf-zoom" data-pdf-zoom-label>100%</span>
             <button class="pdf-control-button compact" type="button" data-pdf-action="zoom-in" aria-label="Aumentar zoom">+</button>
-            <button class="pdf-control-button" type="button" data-pdf-action="fit">Ajustar</button>
+            <button class="pdf-control-button" type="button" data-pdf-action="fit">Ajustar largura</button>
+            <button class="pdf-control-button" type="button" data-pdf-action="fullscreen">Tela cheia</button>
           </div>
         </div>
+        <div class="custom-pdf-progress"><span data-pdf-progress></span></div>
         <div class="custom-pdf-stage" data-pdf-stage>
-          <div class="custom-pdf-loading" data-pdf-loading>Preparando PDF...</div>
-          <canvas class="custom-pdf-canvas" data-pdf-canvas hidden></canvas>
+          <div class="custom-pdf-page-frame">
+            <div class="custom-pdf-loading" data-pdf-loading>Preparando PDF...</div>
+            <canvas class="custom-pdf-canvas" data-pdf-canvas hidden></canvas>
+          </div>
         </div>
       </div>`;
 
@@ -89,6 +109,17 @@ export class QlashPdfViewer {
     this.root.querySelector('[data-pdf-action="zoom-out"]')?.addEventListener("click", () => this.setZoom(this.zoom - 0.15));
     this.root.querySelector('[data-pdf-action="zoom-in"]')?.addEventListener("click", () => this.setZoom(this.zoom + 0.15));
     this.root.querySelector('[data-pdf-action="fit"]')?.addEventListener("click", () => this.setZoom(1));
+    this.root.querySelector('[data-pdf-action="fullscreen"]')?.addEventListener("click", () => this.toggleFullscreen());
+
+    const pageInput = this.root.querySelector("[data-pdf-page-input]");
+    pageInput?.addEventListener("input", () => { pageInput.value = pageInput.value.replace(/\D/g, "").slice(0, 4); });
+    pageInput?.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      this.goToPage(Number(pageInput.value || this.pageNumber));
+      pageInput.blur();
+    });
+    pageInput?.addEventListener("blur", () => this.goToPage(Number(pageInput.value || this.pageNumber)));
   }
 
   escape(value = "") {
@@ -97,20 +128,55 @@ export class QlashPdfViewer {
 
   updateToolbar() {
     if (!this.pdf || !this.root) return;
-    const label = this.root.querySelector("[data-pdf-page-label]");
+    const input = this.root.querySelector("[data-pdf-page-input]");
+    const total = this.root.querySelector("[data-pdf-page-total]");
     const zoomLabel = this.root.querySelector("[data-pdf-zoom-label]");
     const previous = this.root.querySelector('[data-pdf-action="previous"]');
     const next = this.root.querySelector('[data-pdf-action="next"]');
-    if (label) label.textContent = `${this.pageNumber} / ${this.pdf.numPages}`;
+    const progress = this.root.querySelector("[data-pdf-progress]");
+    if (input) {
+      input.value = String(this.pageNumber);
+      input.maxLength = String(this.pdf.numPages).length;
+    }
+    if (total) total.textContent = `/ ${this.pdf.numPages}`;
     if (zoomLabel) zoomLabel.textContent = `${Math.round(this.zoom * 100)}%`;
     if (previous) previous.disabled = this.pageNumber <= 1;
     if (next) next.disabled = this.pageNumber >= this.pdf.numPages;
+    if (progress) progress.style.width = `${(this.pageNumber / this.pdf.numPages) * 100}%`;
+    this.updateFullscreenButton();
+  }
+
+  updateFullscreenButton() {
+    const button = this.root?.querySelector('[data-pdf-action="fullscreen"]');
+    const shell = this.root?.querySelector("[data-pdf-shell]");
+    if (!button || !shell) return;
+    const active = document.fullscreenElement === shell || shell.classList.contains("is-expanded");
+    button.textContent = active ? "Sair da tela cheia" : "Tela cheia";
+  }
+
+  async toggleFullscreen() {
+    const shell = this.root?.querySelector("[data-pdf-shell]");
+    if (!shell) return;
+    try {
+      if (document.fullscreenElement === shell) {
+        await document.exitFullscreen();
+      } else if (shell.requestFullscreen) {
+        await shell.requestFullscreen();
+      } else {
+        shell.classList.toggle("is-expanded");
+        this.updateFullscreenButton();
+        setTimeout(() => this.renderPage(), 100);
+      }
+    } catch {
+      shell.classList.toggle("is-expanded");
+      this.updateFullscreenButton();
+      setTimeout(() => this.renderPage(), 100);
+    }
   }
 
   async goToPage(pageNumber) {
     if (!this.pdf) return;
     const target = Math.min(this.pdf.numPages, Math.max(1, Number(pageNumber || 1)));
-    if (target === this.pageNumber) return;
     this.pageNumber = target;
     this.updateToolbar();
     await this.renderPage();
@@ -118,7 +184,7 @@ export class QlashPdfViewer {
   }
 
   async setZoom(value) {
-    this.zoom = Math.min(2.2, Math.max(0.65, Math.round(value * 100) / 100));
+    this.zoom = Math.min(2.5, Math.max(0.65, Math.round(value * 100) / 100));
     this.updateToolbar();
     await this.renderPage();
   }
@@ -136,11 +202,11 @@ export class QlashPdfViewer {
 
     const page = await this.pdf.getPage(this.pageNumber);
     const naturalViewport = page.getViewport({ scale: 1 });
-    const availableWidth = Math.max(280, stage.clientWidth - 36);
+    const availableWidth = Math.max(320, stage.clientWidth - 64);
     const fitScale = availableWidth / naturalViewport.width;
     const cssScale = fitScale * this.zoom;
     const viewport = page.getViewport({ scale: cssScale });
-    const pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+    const pixelRatio = Math.min(2.2, window.devicePixelRatio || 1);
 
     canvas.width = Math.floor(viewport.width * pixelRatio);
     canvas.height = Math.floor(viewport.height * pixelRatio);
@@ -169,8 +235,13 @@ export class QlashPdfViewer {
     this.destroyed = true;
     clearTimeout(this.resizeTimer);
     window.removeEventListener("resize", this.boundResize);
+    document.removeEventListener("fullscreenchange", this.boundFullscreen);
     try { this.renderTask?.cancel?.(); } catch {}
     try { await this.pdf?.destroy?.(); } catch {}
+    const shell = this.root?.querySelector?.("[data-pdf-shell]");
+    if (document.fullscreenElement === shell) {
+      try { await document.exitFullscreen(); } catch {}
+    }
     this.pdf = null;
   }
 }

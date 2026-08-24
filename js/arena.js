@@ -68,7 +68,12 @@ const state = {
   questionTimer: null,
   pdfTimer: null,
   countdownTimer: null,
+  countdownOverlayTimer: null,
   countdownLastValue: null,
+  countdownCompleting: false,
+  voiceAutoKey: "",
+  voiceJoinInFlight: false,
+  voicePermissionError: "",
   pdfAnswerIndex: 0,
   pdfDraftAnswers: [],
   pdfSource: "",
@@ -99,14 +104,12 @@ const playerList = $("#playerList");
 const authArea = $("#authArea");
 const lobbyContentPanel = $("#lobbyContentPanel");
 const settingsDialog = $("#settingsDialog");
-const voiceControls = $("#voiceControls");
 
 let audioContext = null;
 
 const voiceChat = new QlashVoiceChat({
   onStateChange(snapshot) {
     state.voice = snapshot;
-    renderVoiceControls();
     renderPlayers();
   },
   onSpeakingChange(playerId, speaking) {
@@ -142,16 +145,24 @@ function playClickSound() {
   playTone(620, 0.045, 0.018, "triangle");
 }
 function playCountdownSound(value) {
+  const ctx = ensureAudioContext();
+  if (!ctx || ctx.state === "closed") return;
   if (value === 0) {
-    playTone(880, 0.18, 0.05, "sine");
-    setTimeout(() => playTone(1175, 0.16, 0.04, "sine"), 110);
+    playTone(392, 0.24, 0.055, "triangle");
+    setTimeout(() => playTone(523.25, 0.25, 0.052, "triangle"), 45);
+    setTimeout(() => playTone(659.25, 0.28, 0.05, "sine"), 90);
+    setTimeout(() => playTone(783.99, 0.34, 0.045, "sine"), 140);
   } else {
-    playTone(520, 0.09, 0.035, "sine");
+    const accent = 300 + ((5 - Math.max(1, value)) * 22);
+    playTone(118, 0.15, 0.045, "square");
+    setTimeout(() => playTone(accent, 0.12, 0.052, "triangle"), 18);
+    setTimeout(() => playTone(accent * 2, 0.07, 0.026, "sine"), 48);
   }
 }
 function bindInterfaceSounds() {
   document.addEventListener("pointerdown", (event) => {
     ensureAudioContext();
+    voiceChat.resumePlayback?.();
     const target = event.target.closest('button, a.btn, .tab, .radio-card, .switch-card, [role="button"]');
     if (!target || target.disabled || target.getAttribute("aria-disabled") === "true") return;
     playClickSound();
@@ -198,6 +209,7 @@ function getOrCreateGuestId() {
 function getStoredRoomPlayerId(code) { return localStorage.getItem(roomPlayerStorageKey(code)) || ""; }
 function resolvePlayerId() { return isGoogleUser(state.user) ? state.user.uid : getOrCreateGuestId(); }
 function isOwner() { return Boolean(state.meta && state.playerId === state.meta.ownerPlayerId); }
+function canInviteFromRoom() { return Boolean(isOwner() || state.meta?.allowParticipantInvites !== false); }
 function onlinePlayers() { return Object.entries(state.players); }
 
 function inviteCodeFromUrl() {
@@ -346,6 +358,11 @@ async function showHome({ leave = false } = {}) {
   state.roomCode = null;
   state.meta = null;
   state.playerId = null;
+  state.players = {};
+  state.scores = {};
+  state.voiceAutoKey = "";
+  state.voicePermissionError = "";
+  stopCountdownOverlay();
   homeView.classList.add("active");
   roomView.classList.remove("active");
   lobbyContentPanel.hidden = true;
@@ -362,18 +379,23 @@ function clearRoomListeners() {
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
   clearInterval(state.countdownTimer);
+  clearInterval(state.countdownOverlayTimer);
   state.questionTimer = null;
   state.pdfTimer = null;
   state.countdownTimer = null;
+  state.countdownOverlayTimer = null;
 }
 
 async function enterRoom(code) {
   if (voiceChat.active && voiceChat.roomCode !== code) await voiceChat.leave();
   state.roomCode = code;
+  state.players = {};
+  state.scores = {};
+  state.voiceAutoKey = "";
+  state.voicePermissionError = "";
   homeView.classList.remove("active");
   roomView.classList.add("active");
   history.replaceState({}, "", buildInviteUrl(code));
-  renderVoiceControls();
   setupRoomListeners(code);
 }
 
@@ -385,11 +407,14 @@ function setupRoomListeners(code) {
     state.meta = meta;
     if (meta.voiceEnabled === false && voiceChat.active) {
       try { await voiceChat.leave(); } catch {}
+      state.voiceAutoKey = "";
     }
-    $("#openSettingsButton").hidden = !isOwner();
     renderPhaseHeader();
-    renderVoiceControls();
+    renderRoomActions();
     renderPlayers();
+    if (meta.phase === "countdown") startCountdownOverlay();
+    else stopCountdownOverlay();
+    if (meta.voiceEnabled !== false && Object.keys(state.players).length) ensureAutomaticVoice({ notify: true }).catch(() => {});
     if (phaseChanged || !gameContent.dataset.phase) await renderPhase(true);
     else if (meta.phase === "lobby") {
       renderLobby();
@@ -399,8 +424,8 @@ function setupRoomListeners(code) {
   }));
   state.unsubs.push(listenPlayers(code, async (players) => {
     state.players = players;
-    renderVoiceControls();
     renderPlayers();
+    if (state.meta?.voiceEnabled !== false) ensureAutomaticVoice({ notify: true }).catch(() => {});
     if (isOwner() && state.meta?.phase === "answering") await finalizeQuestionGame(code);
     if (isOwner() && state.meta?.phase === "pdfAnswering") await finalizePdfGame(code);
   }));
@@ -462,83 +487,52 @@ function orderedPlayers() {
   })).sort((a, b) => b.score - a.score || Number(a.joinedAt || 0) - Number(b.joinedAt || 0) || String(a.nickname).localeCompare(String(b.nickname), "pt-BR"));
 }
 
-function voiceIconForPlayer({ isSpeaking, mutedByMe }) {
-  if (mutedByMe) return "./assets/voice-mic-muted.png";
-  if (isSpeaking) return "./assets/voice-mic-speaking.png";
-  return "./assets/voice-mic-idle.png";
+function renderRoomActions() {
+  const bar = $("#roomHeaderActions");
+  if (!bar) return;
+  const inviteAllowed = canInviteFromRoom();
+  const owner = isOwner();
+  const inLobby = state.meta?.phase === "lobby";
+  const copyCode = $("#copyCodeButton");
+  const copyLink = $("#copyRoomLinkButton");
+  const settings = $("#openSettingsButton");
+  if (copyCode) copyCode.hidden = !inviteAllowed;
+  if (copyLink) copyLink.hidden = !inviteAllowed;
+  if (settings) settings.hidden = !owner;
+  bar.hidden = !inLobby || (!inviteAllowed && !owner);
+  bar.classList.toggle("owner-actions-visible", owner);
 }
 
-function renderVoiceControls() {
-  if (!voiceControls) return;
-  if (!state.roomCode || !state.playerId) {
-    voiceControls.innerHTML = "";
-    return;
-  }
-
-  if (state.meta?.voiceEnabled === false) {
-    voiceControls.innerHTML = `
-      <div class="voice-control-card voice-disabled-card">
-        <div class="voice-control-copy">
-          <strong>Canal de voz desativado</strong>
-          <span>O criador da sala desativou o áudio nesta atividade.</span>
-        </div>
-      </div>`;
-    return;
-  }
-
-  if (!state.voice.active) {
-    voiceControls.innerHTML = `
-      <div class="voice-control-card">
-        <div class="voice-control-copy">
-          <strong>Canal de voz</strong>
-          <span>Converse com a turma sem sair do Qlashh.</span>
-        </div>
-        <button id="joinVoiceButton" class="btn btn-primary btn-small voice-main-button" type="button">Entrar no canal</button>
-      </div>`;
-    $("#joinVoiceButton")?.addEventListener("click", async (event) => {
-      setBusy(event.currentTarget, true, "Ativando...");
-      try {
-        await voiceChat.join({
-          roomCode: state.roomCode,
-          playerId: state.playerId,
-          nickname: state.players[state.playerId]?.nickname || "Jogador"
-        });
-        toast("Canal de voz ativado.", "success");
-      } catch (error) {
-        toast(error.message || "Não foi possível ativar o canal de voz.", "error");
-        setBusy(event.currentTarget, false);
-      }
+async function ensureAutomaticVoice({ force = false, notify = true } = {}) {
+  if (!state.roomCode || !state.playerId || !state.meta || state.meta.voiceEnabled === false) return false;
+  if (voiceChat.active) return true;
+  const key = `${state.roomCode}:${state.playerId}`;
+  if (state.voiceJoinInFlight) return false;
+  if (!force && state.voiceAutoKey === key) return false;
+  state.voiceAutoKey = key;
+  state.voiceJoinInFlight = true;
+  state.voicePermissionError = "";
+  try {
+    await voiceChat.join({
+      roomCode: state.roomCode,
+      playerId: state.playerId,
+      nickname: state.players[state.playerId]?.nickname || "Jogador"
     });
-    return;
+    return true;
+  } catch (error) {
+    state.voicePermissionError = error.message || "Não foi possível acessar o microfone.";
+    if (notify) toast(`${state.voicePermissionError} Toque no microfone ao lado do seu nome para tentar novamente.`, "error");
+    renderPlayers();
+    return false;
+  } finally {
+    state.voiceJoinInFlight = false;
   }
-
-  const voiceCount = Object.keys(state.voice.participants || {}).length;
-  voiceControls.innerHTML = `
-    <div class="voice-control-card active">
-      <div class="voice-control-copy">
-        <strong>Canal de voz ativo</strong>
-        <span>${voiceCount} ${voiceCount === 1 ? "pessoa conectada" : "pessoas conectadas"}</span>
-      </div>
-      <div class="voice-control-actions">
-        <button id="toggleMicButton" class="btn btn-secondary btn-small ${state.voice.micEnabled ? "" : "voice-muted"}" type="button">${state.voice.micEnabled ? "Desligar microfone" : "Ligar microfone"}</button>
-        <button id="leaveVoiceButton" class="btn btn-secondary btn-small" type="button">Sair do canal</button>
-      </div>
-    </div>`;
-
-  $("#toggleMicButton")?.addEventListener("click", () => {
-    const enabled = voiceChat.toggleMic();
-    toast(enabled ? "Microfone ligado." : "Microfone desligado.");
-  });
-  $("#leaveVoiceButton")?.addEventListener("click", async (event) => {
-    setBusy(event.currentTarget, true, "Saindo...");
-    await voiceChat.leave();
-    toast("Você saiu do canal de voz.");
-  });
 }
 
 function renderPlayers() {
   const players = orderedPlayers();
   $("#playerCountLabel").textContent = `${players.length}/10`;
+  const voiceAllowed = state.meta?.voiceEnabled !== false;
   const voiceParticipants = state.voice.participants || {};
   const remoteMuted = state.voice.remoteMuted instanceof Set ? state.voice.remoteMuted : new Set();
   const masterMuted = Boolean(state.voice.masterMuted);
@@ -546,12 +540,26 @@ function renderPlayers() {
   playerList.innerHTML = players.map((p, i) => {
     const isMe = p.id === state.playerId;
     const inVoice = Boolean(voiceParticipants[p.id]);
-    const micOff = inVoice && voiceParticipants[p.id]?.micEnabled === false;
-    const isSpeaking = inVoice && !micOff && Boolean(state.voiceSpeaking[p.id]);
-    const mutedByMe = remoteMuted.has(p.id);
-    const canMute = state.voice.active && !isMe && inVoice && state.meta?.voiceEnabled !== false;
-    const canMasterMute = state.voice.active && isMe && state.meta?.voiceEnabled !== false;
-    const voiceIcon = voiceIconForPlayer({ isSpeaking, mutedByMe });
+    const remoteMicOff = inVoice && voiceParticipants[p.id]?.micEnabled === false;
+    const ownMicOff = isMe && (!state.voice.active || !state.voice.micEnabled);
+    const micOff = isMe ? ownMicOff : remoteMicOff;
+    const isSpeaking = voiceAllowed && !micOff && Boolean(state.voiceSpeaking[p.id]);
+    const mutedByMe = !isMe && remoteMuted.has(p.id);
+    const micIcon = (micOff || mutedByMe || (!isMe && !inVoice))
+      ? "./assets/voice-mic-muted.png"
+      : (isSpeaking ? "./assets/voice-mic-speaking.png" : "./assets/voice-mic-idle.png");
+
+    let audioControls = "";
+    if (voiceAllowed && isMe) {
+      const micTitle = !state.voice.active
+        ? "Ativar microfone"
+        : (state.voice.micEnabled ? "Desligar microfone" : "Ligar microfone");
+      audioControls += `<button class="voice-icon-button own-mic-button ${micOff ? "muted" : ""}" type="button" data-own-mic aria-label="${micTitle}" title="${micTitle}"><img src="${micIcon}" alt=""></button>`;
+      audioControls += `<button id="masterListenButton" class="voice-icon-button master-listen-button ${masterMuted ? "muted" : ""}" type="button" ${state.voice.active ? "" : "disabled"} aria-label="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}" title="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}"><img src="${masterMuted ? "./assets/voice-headphones-muted.png" : "./assets/voice-headphones-on.png"}" alt=""></button>`;
+    } else if (voiceAllowed && !isMe && inVoice) {
+      const title = mutedByMe ? "Voltar a ouvir este jogador" : "Mutar este jogador";
+      audioControls += `<button class="voice-icon-button ${mutedByMe ? "muted" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-label="${title}" title="${title}"><img src="${micIcon}" alt=""></button>`;
+    }
 
     return `
       <div class="player-row ${isMe ? "highlight" : ""} ${isSpeaking ? "voice-speaking" : ""}" data-player-id="${escapeHtml(p.id)}">
@@ -559,16 +567,24 @@ function renderPlayers() {
           <span class="player-position">${i + 1}º</span>
           <div class="player-meta">
             <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
-            ${inVoice ? `<span class="player-voice-label ${micOff ? "muted" : ""}">${micOff ? "Microfone desligado" : "No canal de voz"}</span>` : ""}
           </div>
         </div>
         <div class="player-trailing">
-          ${canMute ? `<button class="voice-icon-button ${mutedByMe ? "muted" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-label="${mutedByMe ? "Voltar a ouvir" : "Mutar"} ${escapeHtml(p.nickname || "jogador")}" title="${mutedByMe ? "Voltar a ouvir" : "Mutar este jogador"}"><img src="${voiceIcon}" alt=""></button>` : ""}
-          ${canMasterMute ? `<button id="masterListenButton" class="voice-icon-button master-listen-button ${masterMuted ? "muted" : ""}" type="button" aria-label="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}" title="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}"><img src="${masterMuted ? "./assets/voice-headphones-muted.png" : "./assets/voice-headphones-on.png"}" alt=""></button>` : ""}
+          ${audioControls}
           <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
         </div>
       </div>`;
   }).join("") || '<div class="empty-note">Nenhum jogador na sala.</div>';
+
+  $("[data-own-mic]", playerList)?.addEventListener("click", async () => {
+    if (!state.voice.active) {
+      const joined = await ensureAutomaticVoice({ force: true, notify: true });
+      if (joined) toast("Microfone conectado.", "success");
+      return;
+    }
+    const enabled = voiceChat.toggleMic();
+    toast(enabled ? "Microfone ligado." : "Microfone desligado.");
+  });
 
   $$('[data-voice-peer]', playerList).forEach((button) => button.addEventListener("click", () => {
     const remoteId = button.dataset.voicePeer;
@@ -592,19 +608,22 @@ function renderPhaseHeader() {
     pdfAnswering: "Atividade em PDF",
     finished: "Atividade concluída"
   };
+  const inviteAllowed = canInviteFromRoom();
+  const showRoomCode = state.meta.phase === "lobby";
   phaseHeader.innerHTML = `
     <div class="phase-title"><strong>${escapeHtml(state.meta.roomName)} · ${titles[state.meta.phase] || "Sala"}</strong></div>
-    <div class="phase-room-code" aria-label="Código da sala">
+    ${showRoomCode ? `<div class="phase-room-code ${inviteAllowed ? "" : "invite-locked"}" aria-label="Código da sala">
       <span>Código</span>
       <div class="room-code-display compact-code-display">
         <strong id="roomCodeLabel" aria-label="Código oculto">••••••</strong>
-        <button id="toggleRoomCodeButton" class="icon-button room-code-peek image-icon-button" type="button" aria-label="Segure para visualizar o código da sala" title="Segure para visualizar">
-          <img src="./assets/room-code-eye.png" alt="">
-        </button>
+        ${inviteAllowed ? `<button id="toggleRoomCodeButton" class="icon-button room-code-peek image-icon-button" type="button" aria-label="Segure para visualizar o código da sala" title="Segure para visualizar"><img src="./assets/room-code-eye.png" alt=""></button>` : `<span class="invite-private-label">Privado</span>`}
       </div>
-    </div>`;
-  setRoomCodeVisibility(false);
-  bindCodePeek();
+    </div>` : ""}`;
+  if (showRoomCode) {
+    setRoomCodeVisibility(false);
+    if (inviteAllowed) bindCodePeek();
+  }
+  renderRoomActions();
 }
 
 async function renderPhase(force = false) {
@@ -632,39 +651,58 @@ async function renderPhase(force = false) {
   }
 }
 
-function renderCountdown() {
+function stopCountdownOverlay() {
+  clearInterval(state.countdownOverlayTimer);
+  state.countdownOverlayTimer = null;
   state.countdownLastValue = null;
-  gameContent.innerHTML = `
-    <div class="countdown-stage">
-      <img class="countdown-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
-      <span class="kicker">PREPARE-SE</span>
-      <div id="countdownNumber" class="countdown-number">5</div>
-      <p>A atividade vai começar.</p>
-    </div>`;
+  const overlay = $("#countdownOverlay");
+  if (overlay) overlay.hidden = true;
+}
+
+function startCountdownOverlay() {
+  if (!state.meta || state.meta.phase !== "countdown") return;
+  const overlay = $("#countdownOverlay");
+  const number = $("#countdownOverlayNumber");
+  if (!overlay || !number) return;
+  if (state.countdownOverlayTimer && !overlay.hidden) return;
+  overlay.hidden = false;
+  clearInterval(state.countdownOverlayTimer);
+  state.countdownLastValue = null;
 
   const tick = async () => {
     const end = Number(state.meta?.countdownEndsAt || 0);
     const left = Math.max(0, end - (Date.now() + state.serverOffset));
     const value = Math.max(0, Math.ceil(left / 1000) - 1);
-    const number = $("#countdownNumber");
-    if (number) number.textContent = String(value);
+    number.textContent = String(value);
     if (state.countdownLastValue !== value) {
       state.countdownLastValue = value;
       playCountdownSound(value);
-      number?.classList.remove("pulse");
-      requestAnimationFrame(() => number?.classList.add("pulse"));
+      number.classList.remove("pulse");
+      requestAnimationFrame(() => number.classList.add("pulse"));
     }
     if (left <= 0) {
-      clearInterval(state.countdownTimer);
-      state.countdownTimer = null;
-      if (isOwner()) {
+      clearInterval(state.countdownOverlayTimer);
+      state.countdownOverlayTimer = null;
+      if (isOwner() && !state.countdownCompleting) {
+        state.countdownCompleting = true;
         try { await completeGameStart(state.roomCode); }
         catch (error) { toast(error.message || "Não foi possível iniciar a atividade.", "error"); }
+        finally { state.countdownCompleting = false; }
       }
     }
   };
   tick();
-  state.countdownTimer = setInterval(tick, 100);
+  state.countdownOverlayTimer = setInterval(tick, 80);
+}
+
+function renderCountdown() {
+  gameContent.innerHTML = `
+    <div class="countdown-stage countdown-stage-background">
+      <img class="countdown-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+      <span class="kicker">PREPARANDO A ATIVIDADE</span>
+      <p>A contagem regressiva está aparecendo para todos os jogadores.</p>
+    </div>`;
+  startCountdownOverlay();
 }
 
 function renderLobby() {
@@ -1177,6 +1215,8 @@ function paintSettingsFromState() {
   $("#scoringEnabled").checked = state.meta.scoringEnabled !== false;
   $("#voiceAllowed").checked = state.meta.voiceEnabled !== false;
   $("#voiceDisabled").checked = state.meta.voiceEnabled === false;
+  $("#participantInvitesAllowed").checked = state.meta.allowParticipantInvites !== false;
+  $("#participantInvitesOwnerOnly").checked = state.meta.allowParticipantInvites === false;
   $("#usePdfTimer").checked = state.meta.usePdfTimer !== false;
   $("#pdfAnswerMinutes").value = String(Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800)/60)));
   const editable = state.meta.phase === "lobby";
@@ -1255,6 +1295,7 @@ function bindSettings() {
       answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 600, 60),
       scoringEnabled: $("#scoringEnabled").checked,
       voiceEnabled: ($('input[name="voiceMode"]:checked')?.value || "enabled") === "enabled",
+      allowParticipantInvites: ($('input[name="inviteMode"]:checked')?.value || "enabled") === "enabled",
       usePdfTimer: $("#usePdfTimer").checked,
       pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60
     };

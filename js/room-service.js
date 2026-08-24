@@ -53,6 +53,7 @@ export async function createRoom({ roomName, nickname }) {
     answerSeconds: 60,
     scoringEnabled: true,
     voiceEnabled: true,
+    allowParticipantInvites: true,
     usePdfTimer: true,
     pdfName: "",
     pdfSource: "",
