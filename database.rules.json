@@ -109,6 +109,26 @@
           }
         }
       }
+    },
+    "voiceRooms": {
+      "$room": {
+        ".read": "root.child('rooms').child($room).exists()",
+        "participants": {
+          "$playerId": {
+            ".write": "root.child('rooms').child($room).child('members').child($playerId).exists() || (!newData.exists() && !root.child('rooms').child($room).exists())",
+            ".validate": "!newData.exists() || (newData.hasChildren(['nickname','micEnabled','joinedAt']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('micEnabled').isBoolean())"
+          }
+        },
+        "signals": {
+          "$targetId": {
+            "$signalId": {
+              ".write": "root.child('rooms').child($room).child('members').child($targetId).exists() || (!newData.exists() && !root.child('rooms').child($room).exists())",
+              ".validate": "!newData.exists() || (newData.hasChildren(['from','type']) && newData.child('from').isString() && root.child('rooms').child($room).child('members').child(newData.child('from').val()).exists() && (newData.child('type').val() === 'offer' || newData.child('type').val() === 'answer' || newData.child('type').val() === 'candidate'))"
+            }
+          }
+        },
+        ".write": "!newData.exists() && !root.child('rooms').child($room).exists()"
+      }
     }
   }
 }

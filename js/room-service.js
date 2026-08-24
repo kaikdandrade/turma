@@ -135,7 +135,8 @@ async function deleteRoomData(code) {
     remove(ref(db, `roomSecrets/${code}`)),
     remove(ref(db, `scores/${code}`)),
     remove(ref(db, `roomRegistry/${code}`)),
-    remove(ref(db, `roomFiles/${code}`))
+    remove(ref(db, `roomFiles/${code}`)),
+    remove(ref(db, `voiceRooms/${code}`))
   ]);
 }
 

@@ -703,7 +703,6 @@ input[type="file"]::file-selector-button {
   border-bottom: 1px solid rgba(255,255,255,.065);
 }
 .pdf-viewer-head strong { display: block; margin-top: 4px; font-size: .82rem; }
-.pdf-frame { width: 100%; height: min(68vh, 720px); min-height: 520px; border: 0; background: #e9eef7; }
 .pdf-answer-card { padding-bottom: 14px; max-height: min(76vh, 790px); overflow: hidden; }
 .pdf-answer-head { border-bottom: 1px solid rgba(255,255,255,.065); }
 .pdf-answer-head h2,
@@ -737,14 +736,12 @@ input[type="file"]::file-selector-button {
   .landing-hero-visual { order: initial; }
   .hero-actions, .hero-proof { justify-content: center; }
   .pdf-activity-layout { grid-template-columns: 1fr; }
-  .pdf-frame { height: 58vh; min-height: 430px; }
 }
 
 @media (max-width: 620px) {
   .activity-mode-grid { grid-template-columns: 1fr; }
   .file-status { align-items: flex-start; flex-direction: column; }
   .pdf-viewer-head, .pdf-answer-head, .pdf-result-header { align-items: flex-start; flex-direction: column; }
-  .pdf-frame { min-height: 390px; }
 }
 .pdf-submitted-state { margin: 14px; }
 
@@ -1545,11 +1542,6 @@ body,
 .pdf-viewer-wide,
 .pdf-answer-single { width: 100%; max-width: none; }
 .pdf-viewer-wide { overflow: hidden; }
-.pdf-frame.pdf-frame-wide {
-  width: 100%;
-  height: min(82vh, 980px);
-  min-height: 680px;
-}
 .pdf-answer-card.pdf-answer-single {
   max-height: none;
   overflow: visible;
@@ -1611,7 +1603,6 @@ body,
 .player-progress { display: none !important; }
 
 @media (max-width: 760px) {
-  .pdf-frame.pdf-frame-wide { min-height: 520px; height: 70vh; }
   .pdf-answer-navigation {
     grid-template-columns: 1fr 1fr;
   }
@@ -1624,8 +1615,314 @@ body,
 }
 
 @media (max-width: 520px) {
-  .pdf-frame.pdf-frame-wide { min-height: 430px; height: 64vh; }
   .pdf-single-field-wrap { padding: 14px; }
   .pdf-answer-navigation { padding: 0 14px 14px; gap: 10px; }
   .pdf-question-dot { width: 31px; height: 31px; border-radius: 10px; }
+}
+
+/* v14: voice chat */
+.voice-controls {
+  margin: 0 0 14px;
+}
+.voice-control-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(103, 219, 255, .16);
+  background: linear-gradient(135deg, rgba(7, 91, 255, .12), rgba(18, 208, 239, .07));
+}
+.voice-control-card.active {
+  border-color: rgba(64, 224, 184, .22);
+  background: linear-gradient(135deg, rgba(7, 91, 255, .1), rgba(64, 224, 184, .08));
+}
+.voice-control-copy {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.voice-control-copy strong {
+  font-size: .86rem;
+  color: #f4fbff;
+}
+.voice-control-copy span {
+  color: #a9c9e9;
+  font-size: .72rem;
+  line-height: 1.35;
+}
+.voice-control-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.voice-main-button {
+  flex: 0 0 auto;
+}
+.voice-muted {
+  color: #c3d0de;
+  opacity: .86;
+}
+.player-trailing {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  min-width: 0;
+}
+.player-voice-label {
+  display: block;
+  margin-top: 3px;
+  color: #6ee7ff;
+  font-size: .66rem;
+  font-weight: 750;
+}
+.player-voice-label.muted {
+  color: #a9b8c9;
+}
+.voice-peer-button {
+  border: 1px solid rgba(98, 213, 255, .18);
+  background: rgba(13, 75, 156, .18);
+  color: #cceeff;
+  border-radius: 10px;
+  padding: 6px 8px;
+  font: 750 .68rem/1 Inter, sans-serif;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.voice-peer-button:hover {
+  transform: translateY(-1px);
+  background: rgba(24, 124, 220, .24);
+  border-color: rgba(98, 213, 255, .34);
+}
+.voice-peer-button.muted {
+  color: #f4c8cf;
+  border-color: rgba(255, 115, 137, .2);
+  background: rgba(255, 85, 110, .08);
+}
+.player-row.voice-speaking {
+  border-color: rgba(64, 224, 184, .42);
+  box-shadow: inset 3px 0 0 rgba(64, 224, 184, .76), 0 0 0 1px rgba(64, 224, 184, .05);
+}
+.player-row.voice-speaking .player-position {
+  color: #b9ffe6;
+}
+
+/* v14: custom PDF viewer */
+.custom-pdf-card {
+  overflow: hidden;
+}
+.qlash-pdf-viewer {
+  margin-top: 14px;
+  min-height: 620px;
+}
+.custom-pdf-shell {
+  min-height: 620px;
+  border: 1px solid rgba(109, 210, 255, .15);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #071a3b;
+}
+.custom-pdf-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+  background: rgba(5, 26, 64, .96);
+  border-bottom: 1px solid rgba(109, 210, 255, .13);
+  backdrop-filter: blur(16px);
+}
+.custom-pdf-file {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.custom-pdf-file strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 300px;
+  font-size: .82rem;
+  color: #f5fbff;
+}
+.custom-pdf-label {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: #042b6e;
+  background: #7beeff;
+  font-size: .64rem;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+.custom-pdf-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.pdf-control-button {
+  min-height: 34px;
+  border: 1px solid rgba(135, 215, 255, .17);
+  border-radius: 10px;
+  padding: 7px 10px;
+  background: rgba(255, 255, 255, .055);
+  color: #e9f7ff;
+  font-weight: 750;
+  font-size: .73rem;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.pdf-control-button.compact {
+  min-width: 34px;
+  padding-inline: 7px;
+  font-size: 1rem;
+}
+.pdf-control-button:hover:not(:disabled) {
+  background: rgba(22, 128, 239, .18);
+  border-color: rgba(135, 215, 255, .32);
+}
+.pdf-control-button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.custom-pdf-page,
+.custom-pdf-zoom {
+  min-width: 56px;
+  text-align: center;
+  color: #b9d6ee;
+  font-size: .74rem;
+  font-weight: 750;
+}
+.custom-pdf-divider {
+  width: 1px;
+  height: 24px;
+  background: rgba(137, 205, 244, .13);
+  margin-inline: 2px;
+}
+.custom-pdf-stage {
+  position: relative;
+  min-height: 550px;
+  max-height: 76vh;
+  overflow: auto;
+  padding: 18px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background:
+    radial-gradient(circle at top, rgba(13, 80, 177, .11), transparent 36rem),
+    #06142f;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(74, 180, 244, .52) rgba(255,255,255,.04);
+}
+.custom-pdf-stage::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.custom-pdf-stage::-webkit-scrollbar-track {
+  background: rgba(255,255,255,.035);
+}
+.custom-pdf-stage::-webkit-scrollbar-thumb {
+  border: 2px solid #06142f;
+  border-radius: 999px;
+  background: rgba(74, 180, 244, .52);
+}
+.custom-pdf-canvas {
+  display: block;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+}
+.custom-pdf-loading {
+  width: 100%;
+  min-height: 470px;
+  display: grid;
+  place-items: center;
+  color: #a9c9e9;
+  font-size: .88rem;
+}
+.custom-pdf-error {
+  min-height: 420px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  padding: 28px;
+  text-align: center;
+  color: #d7e9f8;
+}
+.custom-pdf-error span {
+  max-width: 560px;
+  color: #9fbbd4;
+  font-size: .83rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 900px) {
+  .custom-pdf-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .custom-pdf-controls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .custom-pdf-file strong {
+    max-width: min(70vw, 420px);
+  }
+  .qlash-pdf-viewer,
+  .custom-pdf-shell {
+    min-height: 540px;
+  }
+  .custom-pdf-stage {
+    min-height: 470px;
+    max-height: 70vh;
+  }
+}
+
+@media (max-width: 560px) {
+  .voice-control-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .voice-control-actions,
+  .voice-main-button {
+    width: 100%;
+  }
+  .voice-control-actions .btn,
+  .voice-main-button {
+    flex: 1 1 auto;
+  }
+  .player-trailing {
+    gap: 6px;
+  }
+  .voice-peer-button {
+    padding: 6px 7px;
+  }
+  .custom-pdf-toolbar {
+    padding: 10px;
+  }
+  .custom-pdf-controls {
+    gap: 5px;
+  }
+  .pdf-control-button {
+    padding: 7px 8px;
+  }
+  .custom-pdf-divider {
+    display: none;
+  }
+  .custom-pdf-stage {
+    padding: 10px;
+  }
 }

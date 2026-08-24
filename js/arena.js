@@ -38,6 +38,8 @@ import {
   listenPdfResponses,
   getMyPdfResponse
 } from "./room-service.js";
+import { QlashVoiceChat } from "./voice-service.js";
+import { QlashPdfViewer } from "./pdf-viewer.js";
 import {
   LETTERS,
   escapeHtml,
@@ -75,7 +77,16 @@ const state = {
   settingsPoints: 100,
   settingsQuestionType: "multiple",
   authReady: false,
-  serverOffset: 0
+  serverOffset: 0,
+  voice: {
+    active: false,
+    micEnabled: true,
+    participants: {},
+    remoteMuted: new Set(),
+    connectedPeers: new Set()
+  },
+  voiceSpeaking: {},
+  pdfViewer: null
 };
 
 const homeView = $("#homeView");
@@ -86,8 +97,23 @@ const playerList = $("#playerList");
 const authArea = $("#authArea");
 const lobbyContentPanel = $("#lobbyContentPanel");
 const settingsDialog = $("#settingsDialog");
+const voiceControls = $("#voiceControls");
 
 let audioContext = null;
+
+const voiceChat = new QlashVoiceChat({
+  onStateChange(snapshot) {
+    state.voice = snapshot;
+    renderVoiceControls();
+    renderPlayers();
+  },
+  onSpeakingChange(playerId, speaking) {
+    state.voiceSpeaking[playerId] = speaking;
+    for (const row of playerList?.querySelectorAll?.("[data-player-id]") || []) {
+      if (row.dataset.playerId === playerId) row.classList.toggle("voice-speaking", Boolean(speaking));
+    }
+  }
+});
 function ensureAudioContext() {
   if (!audioContext) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -307,6 +333,9 @@ function applyInviteMode() {
 }
 
 async function showHome({ leave = false } = {}) {
+  try { await voiceChat.leave(); } catch {}
+  try { await state.pdfViewer?.destroy?.(); } catch {}
+  state.pdfViewer = null;
   if (leave && state.roomCode && state.playerId) {
     try { await leaveRoom(state.roomCode, state.playerId); } catch {}
   } else {
@@ -326,6 +355,8 @@ async function showHome({ leave = false } = {}) {
 
 function clearRoomListeners() {
   state.unsubs.forEach((u) => { try { u?.(); } catch {} });
+  try { state.pdfViewer?.destroy?.(); } catch {}
+  state.pdfViewer = null;
   state.unsubs = [];
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
@@ -336,10 +367,12 @@ function clearRoomListeners() {
 }
 
 async function enterRoom(code) {
+  if (voiceChat.active && voiceChat.roomCode !== code) await voiceChat.leave();
   state.roomCode = code;
   homeView.classList.remove("active");
   roomView.classList.add("active");
   history.replaceState({}, "", buildInviteUrl(code));
+  renderVoiceControls();
   setupRoomListeners(code);
 }
 
@@ -362,6 +395,7 @@ function setupRoomListeners(code) {
   }));
   state.unsubs.push(listenPlayers(code, async (players) => {
     state.players = players;
+    renderVoiceControls();
     renderPlayers();
     if (isOwner() && state.meta?.phase === "answering") await finalizeQuestionGame(code);
     if (isOwner() && state.meta?.phase === "pdfAnswering") await finalizePdfGame(code);
@@ -419,19 +453,100 @@ function orderedPlayers() {
     score: Number(state.scores[id] || 0)
   })).sort((a, b) => b.score - a.score || Number(a.joinedAt || 0) - Number(b.joinedAt || 0) || String(a.nickname).localeCompare(String(b.nickname), "pt-BR"));
 }
+function renderVoiceControls() {
+  if (!voiceControls) return;
+  if (!state.roomCode || !state.playerId) {
+    voiceControls.innerHTML = "";
+    return;
+  }
+
+  if (!state.voice.active) {
+    voiceControls.innerHTML = `
+      <div class="voice-control-card">
+        <div class="voice-control-copy">
+          <strong>Voice da sala</strong>
+          <span>Converse com a turma sem sair do Qlashh.</span>
+        </div>
+        <button id="joinVoiceButton" class="btn btn-primary btn-small voice-main-button" type="button">Ativar voice</button>
+      </div>`;
+    $("#joinVoiceButton")?.addEventListener("click", async (event) => {
+      setBusy(event.currentTarget, true, "Ativando...");
+      try {
+        await voiceChat.join({
+          roomCode: state.roomCode,
+          playerId: state.playerId,
+          nickname: state.players[state.playerId]?.nickname || "Jogador"
+        });
+        toast("Voice ativado.", "success");
+      } catch (error) {
+        toast(error.message || "Não foi possível ativar o voice.", "error");
+        setBusy(event.currentTarget, false);
+      }
+    });
+    return;
+  }
+
+  const voiceCount = Object.keys(state.voice.participants || {}).length;
+  voiceControls.innerHTML = `
+    <div class="voice-control-card active">
+      <div class="voice-control-copy">
+        <strong>Voice ativo</strong>
+        <span>${voiceCount} ${voiceCount === 1 ? "pessoa conectada" : "pessoas conectadas"}</span>
+      </div>
+      <div class="voice-control-actions">
+        <button id="toggleMicButton" class="btn btn-secondary btn-small ${state.voice.micEnabled ? "" : "voice-muted"}" type="button">${state.voice.micEnabled ? "Microfone ligado" : "Microfone desligado"}</button>
+        <button id="leaveVoiceButton" class="btn btn-secondary btn-small" type="button">Sair do voice</button>
+      </div>
+    </div>`;
+
+  $("#toggleMicButton")?.addEventListener("click", () => {
+    const enabled = voiceChat.toggleMic();
+    toast(enabled ? "Microfone ligado." : "Microfone desligado.");
+  });
+  $("#leaveVoiceButton")?.addEventListener("click", async (event) => {
+    setBusy(event.currentTarget, true, "Saindo...");
+    await voiceChat.leave();
+    toast("Você saiu do voice.");
+  });
+}
+
 function renderPlayers() {
   const players = orderedPlayers();
   $("#playerCountLabel").textContent = `${players.length}/10`;
-  playerList.innerHTML = players.map((p, i) => `
-    <div class="player-row ${p.id === state.playerId ? "highlight" : ""}">
-      <div class="player-leading">
-        <span class="player-position">${i + 1}º</span>
-        <div class="player-meta">
-          <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${p.id === state.playerId ? " (você)" : ""}</div>
+  const voiceParticipants = state.voice.participants || {};
+  const remoteMuted = state.voice.remoteMuted instanceof Set ? state.voice.remoteMuted : new Set();
+
+  playerList.innerHTML = players.map((p, i) => {
+    const isMe = p.id === state.playerId;
+    const inVoice = Boolean(voiceParticipants[p.id]);
+    const micOff = inVoice && voiceParticipants[p.id]?.micEnabled === false;
+    const isSpeaking = Boolean(state.voiceSpeaking[p.id]);
+    const mutedByMe = remoteMuted.has(p.id);
+    const canMute = state.voice.active && !isMe && inVoice;
+    const voiceText = inVoice ? (micOff ? "Microfone desligado" : "No voice") : "";
+
+    return `
+      <div class="player-row ${isMe ? "highlight" : ""} ${isSpeaking ? "voice-speaking" : ""}" data-player-id="${escapeHtml(p.id)}">
+        <div class="player-leading">
+          <span class="player-position">${i + 1}º</span>
+          <div class="player-meta">
+            <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
+            ${voiceText ? `<span class="player-voice-label ${micOff ? "muted" : ""}">${voiceText}</span>` : ""}
+          </div>
         </div>
-      </div>
-      <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
-    </div>`).join("") || '<div class="empty-note">Nenhum jogador na sala.</div>';
+        <div class="player-trailing">
+          ${canMute ? `<button class="voice-peer-button ${mutedByMe ? "muted" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-label="${mutedByMe ? "Desmutar" : "Mutar"} ${escapeHtml(p.nickname || "jogador")}">${mutedByMe ? "Desmutar" : "Mutar"}</button>` : ""}
+          <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
+        </div>
+      </div>`;
+  }).join("") || '<div class="empty-note">Nenhum jogador na sala.</div>';
+
+  $$('[data-voice-peer]', playerList).forEach((button) => button.addEventListener("click", () => {
+    const remoteId = button.dataset.voicePeer;
+    const muted = voiceChat.toggleRemoteMuted(remoteId);
+    const nickname = state.players[remoteId]?.nickname || "Jogador";
+    toast(muted ? `${nickname} foi mutado para você.` : `${nickname} foi desmutado para você.`);
+  }));
 }
 
 function renderPhaseHeader() {
@@ -449,6 +564,10 @@ function renderPhaseHeader() {
 async function renderPhase(force = false) {
   if (!state.meta) return;
   if (!force && gameContent.dataset.phase === state.meta.phase) return;
+  if (state.meta.phase !== "pdfAnswering" && state.pdfViewer) {
+    try { await state.pdfViewer.destroy(); } catch {}
+    state.pdfViewer = null;
+  }
   gameContent.dataset.phase = state.meta.phase;
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
@@ -836,17 +955,26 @@ async function renderPdfActivity() {
   if (!Array.isArray(state.pdfDraftAnswers) || state.pdfDraftAnswers.length !== count) {
     state.pdfDraftAnswers = Array.from({ length: count }, () => "");
   }
+  try { await state.pdfViewer?.destroy?.(); } catch {}
+  state.pdfViewer = null;
   gameContent.innerHTML = `
     <div class="pdf-activity-layout pdf-activity-stacked">
-      <section class="pdf-viewer-card pdf-viewer-wide">
+      <section class="pdf-viewer-card pdf-viewer-wide custom-pdf-card">
         <div class="pdf-viewer-head">
           <div><span class="kicker">MATERIAL</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>
           ${state.meta.usePdfTimer !== false ? '<div id="pdfGlobalTimer" class="timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>'}
         </div>
-        <iframe class="pdf-frame pdf-frame-wide" src="${escapeHtml(pdfSource)}" title="Atividade em PDF"></iframe>
+        <div id="qlashPdfViewerRoot" class="qlash-pdf-viewer" aria-label="Visualizador de PDF do Qlashh"></div>
       </section>
       <section id="pdfSingleAnswerCard" class="pdf-answer-card pdf-answer-single"></section>
     </div>`;
+
+  state.pdfViewer = new QlashPdfViewer($("#qlashPdfViewerRoot"), {
+    source: pdfSource,
+    filename: state.meta.pdfName || "Atividade.pdf",
+    onError: () => toast("Não foi possível renderizar o PDF personalizado.", "error")
+  });
+  state.pdfViewer.init();
   renderPdfAnswerStep();
   if (state.meta.usePdfTimer !== false) startPdfTimer();
 }
