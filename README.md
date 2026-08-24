@@ -1,62 +1,27 @@
-# Qlashh — versão 17
+# Qlashh
 
-Qlashh é uma gincana de estudos multiplayer feita com HTML, CSS, JavaScript, Firebase Authentication, Firebase Realtime Database e Firebase Hosting.
+Qlashh é uma gincana de estudos multiplayer para criar salas, responder atividades, conversar por áudio e estudar em grupo.
 
-O projeto não usa Firebase Storage.
+## Recursos principais
 
-## Novidades da v17
+- Salas de até 10 jogadores.
+- Banco de questões ou atividade em PDF.
+- Questões de múltipla escolha e discursivas.
+- Respostas matemáticas com editor próprio.
+- Canal de voz integrado.
+- Pontuação opcional.
+- Persistência da sala e do progresso após recarregar a página.
+- Encerramento explícito da sala pelo criador.
+- PDFs de até 4 MB armazenados no Banco de dados da sala.
 
-### Persistência de sala e atividade
+## Estrutura
 
-- Recarregar a página não remove mais o integrante da sala.
-- O Realtime Database mantém a inscrição em `members`, enquanto `players` representa somente quem está conectado naquele momento.
-- Ao recarregar, o Qlashh restaura a sala usando o código da URL e a identidade salva no navegador.
-- O progresso das questões continua no ponto salvo no Firebase.
-- Rascunhos da questão atual e respostas ainda não enviadas do PDF são preservados no `localStorage` do navegador.
-- A sala deixa de ser apagada apenas porque todos perderam a conexão temporariamente.
+- `index.html`: apresentação do Qlashh.
+- `arena.html`: criação, entrada e execução das atividades.
+- `css/`: estilos.
+- `js/`: lógica da Arena, áudio, PDF e comunicação da sala.
+- `assets/`: imagens e ícones do projeto.
 
-Para realmente sair, o estudante deve usar **Sair da sala**. O criador possui **Fechar sala**.
+## Observação
 
-### Fechar sala
-
-O criador pode encerrar a sala explicitamente. O Qlashh:
-
-1. envia o estado de encerramento para os participantes;
-2. mostra um aviso de que a sala foi fechada;
-3. remove jogadores e integrantes;
-4. exclui dados da sala, pontuação, PDF, respostas privadas e sinalização do canal de voz.
-
-### Microfone
-
-Se o dispositivo não possuir microfone, a mensagem mostrada é somente:
-
-`Nenhum microfone foi encontrado neste dispositivo.`
-
-### Editor de respostas
-
-Os botões de atalhos matemáticos abaixo do campo foram removidos. O editor continua usando o teclado matemático do MathLive.
-
-- Espaço funciona dentro das linhas do editor.
-- `Shift + Enter` cria uma nova linha com outro campo matemático integrado.
-- O Enter do teclado virtual também pode criar uma nova linha.
-- Cada linha continua aceitando fórmulas, frações, raízes e demais recursos do MathLive.
-
-### PDF
-
-O estado **Abrindo PDF...** ficou compacto. O visualizador só passa a ocupar a área grande depois que a primeira página estiver renderizada.
-
-## Serviços Firebase utilizados
-
-- Firebase Authentication
-- Firebase Realtime Database
-- Firebase Hosting
-
-Não é utilizado Firebase Storage.
-
-## Publicação
-
-As regras do Realtime Database foram atualizadas. Publique com:
-
-```bash
-firebase deploy --only hosting,database
-```
+Os textos apresentados aos jogadores usam termos amigáveis. Detalhes técnicos de implementação ficam restritos ao código do projeto.
