@@ -25,3 +25,12 @@ Qlashh é uma gincana de estudos multiplayer para criar salas, responder ativida
 ## Observação
 
 Os textos apresentados aos jogadores usam termos amigáveis. Detalhes técnicos de implementação ficam restritos ao código do projeto.
+
+## Revisão v19
+
+- O aviso ao fechar a sala foi simplificado.
+- O cartão de código recebido por convite foi reorganizado para telas pequenas.
+- O canal de voz reforça a supressão de ruído, cancelamento de eco e ganho automático quando o navegador oferece esses recursos.
+- O cadastro de enunciados e alternativas do banco de questões agora usa o teclado matemático.
+- O botão **Fechar sala** foi removido do lobby e passou para o final das configurações da sala.
+- O botão **Sair da sala** dos participantes continua no final do lobby.
