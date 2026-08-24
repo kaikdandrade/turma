@@ -1,0 +1,32 @@
+<svg width="900" height="260" viewBox="0 0 900 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="100%" stop-color="#67E8F9"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect x="20" y="20" width="220" height="220" rx="56" fill="#0F172A" stroke="url(#g1)" stroke-width="8"/>
+  <path d="M132 62C98.8629 62 72 88.8629 72 122C72 155.137 98.8629 182 132 182H142L168 204V180.78C194.164 173.205 212 149.071 212 122C212 88.8629 185.137 62 152 62H132Z" fill="#111827" stroke="url(#g1)" stroke-width="10"/>
+  <path d="M158 164L183 188" stroke="url(#g2)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M154 99C138.467 99 125 111.438 125 127C125 142.562 138.467 155 154 155C169.533 155 183 142.562 183 127" stroke="url(#g2)" stroke-width="16" stroke-linecap="round"/>
+  <path d="M192 94L206 108L190 116L178 104L192 94Z" fill="#22D3EE" filter="url(#glow)"/>
+  <g filter="url(#glow)">
+    <path d="M296 165V88H333.15L353.75 128.55L374.35 88H411.5V165H384.65V129.6L366.15 165H341.35L322.85 129.6V165H296Z" fill="#F8FAFC"/>
+    <path d="M426.193 165V88H455.893V140.65H511.293V165H426.193Z" fill="#F8FAFC"/>
+    <path d="M527.914 165V88H557.614V114.1H592.964V88H622.664V165H592.964V138.8H557.614V165H527.914Z" fill="#F8FAFC"/>
+    <path d="M640.143 165V88H669.843V136.4L707.643 88H742.643L703.043 136.7L744.443 165H706.043L669.843 139.4V165H640.143Z" fill="#F8FAFC"/>
+    <path d="M757.027 165V88H844.827V111.7H786.727V117.55H839.177V138.75H786.727V141.3H846.527V165H757.027Z" fill="#F8FAFC"/>
+  </g>
+  <text x="299" y="203" fill="#94A3B8" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="600" letter-spacing="1.5">CRIE  RESPONDA  CONTESTE</text>
+</svg>
