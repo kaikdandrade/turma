@@ -1,52 +1,72 @@
-# Qlashh
+# Qlashh — versão 14
 
-Projeto de gincana de estudos multiplayer feito com **HTML + CSS + JavaScript + Firebase Authentication + Firebase Realtime Database**.
+Qlashh é uma gincana de estudos multiplayer feita com HTML, CSS, JavaScript, Firebase Authentication, Firebase Realtime Database e Firebase Hosting.
 
-## Firebase usado nesta versão
+O projeto não usa Firebase Storage.
 
-O projeto **não usa Firebase Storage**.
+## Novidades da v14
 
-Serviços usados:
+### Voice da sala
 
-- Firebase Authentication, para login Google de quem cria a sala;
-- Firebase Realtime Database, para salas, participantes, questões, respostas, votos, pontuação e compartilhamento de PDFs;
-- Firebase Hosting, para publicar o site.
+Foi adicionado voice chat com WebRTC.
 
-O campo `storageBucket` foi removido de `js/firebase-config.js`, o SDK `firebase-storage.js` não é importado e não existe mais `storage.rules`.
+- O microfone só é solicitado quando o jogador clica em **Ativar voice**.
+- O áudio é transmitido diretamente entre os navegadores por WebRTC.
+- O Realtime Database é usado somente para presença e sinalização da conexão de voz.
+- Cada jogador pode ligar e desligar o próprio microfone.
+- Na lista **Jogadores na sala**, é possível mutar ou desmutar individualmente outro participante para você.
+- A interface indica quem está no voice e destaca discretamente quem está falando.
+- Ao sair da sala, as conexões e o microfone são encerrados.
 
-## PDFs sem Firebase Storage
+A implementação usa servidores STUN públicos e não possui TURN. Isso mantém o projeto sem um servidor de voz pago, mas algumas combinações específicas de rede, NAT ou firewall podem impedir uma conexão P2P entre dois participantes.
 
-Quando o dono seleciona um PDF, o navegador:
+O microfone exige HTTPS em produção. Firebase Hosting já atende esse requisito.
 
-1. valida se o arquivo é PDF;
-2. limita o arquivo a **4 MB** para preservar desempenho e consumo do plano gratuito;
-3. converte o arquivo para Base64;
-4. divide o conteúdo em partes menores;
-5. grava essas partes em `roomFiles/{codigoDaSala}/pdf` no Realtime Database;
-6. os demais participantes remontam o PDF no próprio navegador.
+### Visualizador próprio de PDF
 
-Quando a sala é apagada, `roomFiles/{codigoDaSala}` também é removido.
+O visualizador padrão do navegador foi removido da atividade.
+
+O PDF agora é renderizado pelo PDF.js dentro de um visualizador do próprio Qlashh com:
+
+- página anterior e próxima;
+- indicador de página atual;
+- zoom;
+- ajuste automático à largura;
+- canvas em alta resolução;
+- scroll personalizado;
+- visual integrado à identidade do projeto.
+
+As respostas continuam abaixo do PDF e aparecem uma por vez, com navegação entre as questões.
+
+O PDF.js é carregado pelo CDN público do pacote `pdfjs-dist`. O arquivo PDF da atividade continua sendo armazenado no Realtime Database em partes, com limite de 4 MB.
+
+## Serviços Firebase utilizados
+
+- Firebase Authentication
+- Firebase Realtime Database
+- Firebase Hosting
+
+Não é utilizado Firebase Storage.
 
 ## Configuração
 
-Preencha `js/firebase-config.js` com a configuração pública do projeto Firebase.
+Os dados públicos do projeto Firebase ficam em:
 
-No Firebase Console:
+`js/firebase-config.js`
 
-1. ative **Authentication > Google**;
-2. crie o **Realtime Database**;
-3. publique `database.rules.json`;
-4. publique o site pelo Firebase Hosting.
+No Firebase Authentication, ative o provedor Google. O login Google é obrigatório para criar uma sala e opcional para entrar em uma sala existente.
 
-## Deploy
+## Publicação
+
+Publique as regras atualizadas do Realtime Database junto com o Hosting:
 
 ```bash
 firebase deploy --only hosting,database
 ```
 
-Não use `--only storage` nesta versão.
+As regras da v14 incluem os caminhos temporários utilizados para a sinalização do WebRTC.
 
-## Estrutura
+## Estrutura principal
 
 ```text
 Qlashh/
@@ -62,20 +82,12 @@ Qlashh/
     ├── arena.js
     ├── firebase-config.js
     ├── firebase-service.js
+    ├── pdf-viewer.js
     ├── room-service.js
-    └── utils.js
+    ├── utils.js
+    └── voice-service.js
 ```
 
-## Observação de uso gratuito
+## Observação sobre segurança
 
-O projeto foi estruturado para não depender do Cloud Storage. PDFs são propositalmente limitados a 4 MB porque Base64 aumenta o volume transferido e o Realtime Database possui cotas de armazenamento e tráfego. Para uso acadêmico em grupos pequenos, mantenha os PDFs compactos e apague salas que não serão mais utilizadas.
-
-## Atualização v13
-
-- Links de convite agora exibem a opção **Entrar em outra sala**, que remove o código recebido pelo link e volta a mostrar o campo para digitar outro código.
-- Ao iniciar a atividade, todos entram em uma contagem regressiva sincronizada de **5, 4, 3, 2, 1, 0** antes do começo real.
-- Foram adicionados efeitos sonoros leves de interface e da contagem regressiva usando **Web Audio API**, sem arquivos de áudio externos e sem serviços pagos.
-- No modo PDF, o documento agora ocupa toda a largura disponível e os campos de resposta ficam abaixo dele.
-- As respostas do PDF são exibidas **uma por vez**, com navegação por Anterior, Próxima e pelos números das questões.
-- A lista **Jogadores na sala** não exibe mais o número de questões concluídas.
-- O projeto continua sem Firebase Storage. O PDF continua sendo compartilhado pelo Realtime Database conforme a versão anterior.
+O Qlashh continua sendo um projeto front-end voltado para estudo em grupo. A ausência de backend próprio mantém a infraestrutura simples e barata, mas não transforma a aplicação em um ambiente antifraude para competições com premiação financeira.
