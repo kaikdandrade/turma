@@ -33,23 +33,26 @@
         "playerOrders": {
           ".read": true,
           "$playerId": {
-            ".write": "(auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || (!data.exists() && root.child('rooms').child($room).child('meta').child('allowLateJoin').val() === true && root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' && root.child('rooms').child($room).child('members').child($playerId).exists())"
-          }
+            ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || (!newData.exists() && root.child('rooms').child($room).child('members').child($playerId).exists()) || (!data.exists() && root.child('rooms').child($room).child('meta').child('allowLateJoin').val() === true && root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' && root.child('rooms').child($room).child('members').child($playerId).exists())"
+          },
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) && !newData.exists()"
         },
         "progress": {
           ".read": true,
           "$playerId": {
-            ".write": "(auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || (root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' && root.child('rooms').child($room).child('members').child($playerId).exists())"
-          }
+            ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || (!newData.exists() && root.child('rooms').child($room).child('members').child($playerId).exists()) || (root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' && root.child('rooms').child($room).child('members').child($playerId).exists())"
+          },
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) && !newData.exists()"
         },
         "responses": {
           ".read": true,
           "$qid": {
             "$playerId": {
-              ".write": "root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' && root.child('rooms').child($room).child('members').child($playerId).exists() && !data.exists()",
-              ".validate": "newData.hasChildren(['value','timedOut','submittedAt']) && newData.child('timedOut').isBoolean()"
+              ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid && !newData.exists()) || (root.child('rooms').child($room).child('members').child($playerId).exists() && ((!data.exists() && root.child('rooms').child($room).child('meta').child('phase').val() === 'answering') || !newData.exists()))",
+              ".validate": "!newData.exists() || (newData.hasChildren(['value','timedOut','submittedAt']) && newData.child('timedOut').isBoolean())"
             }
-          }
+          },
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) && !newData.exists()"
         },
         "questionFeedback": {
           ".read": true,
@@ -63,11 +66,27 @@
         "pdfResponses": {
           ".read": true,
           "$playerId": {
-            ".write": "root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering' && root.child('rooms').child($room).child('members').child($playerId).exists() && !data.exists()",
-            ".validate": "newData.hasChildren(['answers','submittedAt'])"
-          }
+            ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid && !newData.exists()) || (root.child('rooms').child($room).child('members').child($playerId).exists() && ((!data.exists() && root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering') || !newData.exists()))",
+            ".validate": "!newData.exists() || newData.hasChildren(['answers','submittedAt'])"
+          },
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) && !newData.exists()"
         },
-        ".write": "!newData.exists() && ((auth != null && data.child('meta').child('ownerUid').val() === auth.uid) || !data.child('players').exists())"
+        ".write": "!newData.exists() && ((auth != null && data.child('meta').child('ownerUid').val() === auth.uid) || !data.child('players').exists())",
+        "answerVotes": {
+          ".read": true,
+          ".write": "(auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) && !newData.exists()",
+          "$mode": {
+            "$questionKey": {
+              "$answerPlayerId": {
+                ".write": "!newData.exists() && root.child('rooms').child($room).child('members').child($answerPlayerId).exists()",
+                "$voterId": {
+                  ".write": "root.child('rooms').child($room).child('members').child($voterId).exists() && $voterId !== $answerPlayerId && ((!newData.exists()) || root.child('rooms').child($room).child('meta').child('phase').val() === 'reviewing')",
+                  ".validate": "!newData.exists() || newData.val() === 'correct' || newData.val() === 'incorrect'"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "roomSecrets": {
@@ -87,7 +106,8 @@
         ".read": true,
         ".write": "(auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || (!newData.exists() && !root.child('rooms').child($room).exists())",
         "$playerId": {
-          ".validate": "newData.isNumber() && newData.val() >= 0"
+          ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= 0)",
+          ".write": "!newData.exists() && root.child('rooms').child($room).child('members').child($playerId).exists()"
         }
       }
     },

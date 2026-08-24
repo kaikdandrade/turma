@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,14 +8,17 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Qlashh Arena</title>
+  <title>Qlashh - Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap"
+    rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260823-20">
+  <link rel="stylesheet" href="./css/styles.css?v=20260824-21">
 </head>
+
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
   <div class="bg-orb bg-orb-two"></div>
@@ -55,17 +59,20 @@
             <form id="joinForm" autocomplete="off" class="form-stack form-stack-room">
               <label id="joinCodeInputGroup" class="field-group">
                 <span>Código da sala</span>
-                <input id="joinCode" name="code" maxlength="6" autocomplete="off" inputmode="text" placeholder="A7K9Q2" required>
+                <input id="joinCode" name="code" maxlength="6" autocomplete="off" inputmode="text" placeholder="A7K9Q2"
+                  required>
               </label>
               <div id="joinCodeInviteCard" class="invite-code-card" hidden aria-live="polite">
                 <span class="invite-code-card-label">Código do convite</span>
                 <strong id="joinCodeInviteValue">------</strong>
                 <small>Este código veio pelo link da sala e já está definido.</small>
-                <button id="enterAnotherRoomButton" class="invite-change-room" type="button">Entrar em outra sala</button>
+                <button id="enterAnotherRoomButton" class="invite-change-room" type="button">Entrar em outra
+                  sala</button>
               </div>
               <label class="field-group">
                 <span>Seu apelido</span>
-                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off" placeholder="Ex.: Estudante07" required>
+                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off"
+                  placeholder="Ex.: Estudante07" required>
               </label>
               <button class="btn btn-primary btn-block btn-large" type="submit">Entrar na sala</button>
             </form>
@@ -81,13 +88,16 @@
             <form id="createForm" autocomplete="off" class="form-stack form-stack-room">
               <label class="field-group">
                 <span>Nome da sala</span>
-                <input id="roomName" name="roomName" minlength="3" maxlength="40" autocomplete="off" placeholder="Ex.: Cálculo II — revisão P1" required>
+                <input id="roomName" name="roomName" minlength="3" maxlength="40" autocomplete="off"
+                  placeholder="Ex.: Cálculo II — revisão P1" required>
               </label>
               <label class="field-group">
                 <span>Seu apelido</span>
-                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off" placeholder="Ex.: Estudante07" required>
+                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off"
+                  placeholder="Ex.: Estudante07" required>
               </label>
-              <button id="createRoomButton" class="btn btn-primary btn-block btn-large" type="submit">Criar sala</button>
+              <button id="createRoomButton" class="btn btn-primary btn-block btn-large" type="submit">Criar
+                sala</button>
             </form>
           </div>
         </section>
@@ -102,6 +112,10 @@
             <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
             <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
             <button id="openSettingsButton" class="btn btn-primary btn-small" type="button">Configurações</button>
+          </div>
+          <div id="sessionActionBar" class="session-action-bar" hidden>
+            <button id="endCurrentActivityButton" class="btn btn-danger" type="button" hidden>Encerrar partida</button>
+            <button id="activeLeaveRoomButton" class="btn btn-danger" type="button" hidden>Sair da sala</button>
           </div>
           <div id="gameContent" class="game-content"></div>
         </section>
@@ -128,7 +142,8 @@
           <span class="kicker">CONFIGURAÇÃO</span>
           <h2>Configurações da sala</h2>
         </div>
-        <button id="closeSettingsButton" class="dialog-close" value="cancel" aria-label="Fechar configurações" type="button">Fechar</button>
+        <button id="closeSettingsButton" class="dialog-close" value="cancel" aria-label="Fechar configurações"
+          type="button">Fechar</button>
       </div>
 
       <div class="dialog-content form-stack">
@@ -187,7 +202,8 @@
               <div><strong>Permitir convites</strong><span>Todos podem copiar o código e o link da sala.</span></div>
             </label>
             <label class="custom-radio-card" for="participantInvitesOwnerOnly">
-              <input id="participantInvitesOwnerOnly" name="inviteMode" type="radio" value="owner-only" autocomplete="off">
+              <input id="participantInvitesOwnerOnly" name="inviteMode" type="radio" value="owner-only"
+                autocomplete="off">
               <span class="custom-radio-indicator" aria-hidden="true"></span>
               <div><strong>Somente o criador</strong><span>Apenas o criador pode copiar o código ou o link.</span></div>
             </label>
@@ -203,12 +219,14 @@
             <label class="custom-radio-card" for="lateJoinAllowed">
               <input id="lateJoinAllowed" name="lateJoinMode" type="radio" value="enabled" autocomplete="off">
               <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Permitir entrada</strong><span>Novos jogadores podem entrar durante a atividade e começam pelo próprio progresso.</span></div>
+              <div><strong>Permitir entrada</strong><span>Novos jogadores podem entrar durante a atividade e começam
+                  pelo próprio progresso.</span></div>
             </label>
             <label class="custom-radio-card" for="lateJoinBlocked">
               <input id="lateJoinBlocked" name="lateJoinMode" type="radio" value="blocked" autocomplete="off">
               <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Bloquear entrada</strong><span>Depois que a atividade começar, somente quem já estava na sala pode voltar.</span></div>
+              <div><strong>Bloquear entrada</strong><span>Depois que a atividade começar, somente quem já estava na sala
+                  pode voltar.</span></div>
             </label>
           </div>
         </section>
@@ -241,7 +259,8 @@
               <div class="numeric-control" data-numeric-control data-min="5" data-max="600" data-step="5">
                 <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
                 <div class="numeric-input-shell">
-                  <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required>
+                  <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3"
+                    autocomplete="off" required>
                   <span>s</span>
                 </div>
                 <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
@@ -253,7 +272,8 @@
               <div class="numeric-control" data-numeric-control data-min="1" data-max="180" data-step="5">
                 <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
                 <div class="numeric-input-shell">
-                  <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="30" required>
+                  <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3"
+                    autocomplete="off" value="30" required>
                   <span>min</span>
                 </div>
                 <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
@@ -267,7 +287,8 @@
             <strong>Encerrar sala</strong>
             <span>Esta ação remove todos os participantes e apaga os dados desta sala.</span>
           </div>
-          <button id="settingsCloseRoomButton" class="btn btn-danger settings-close-room-button" type="button">Fechar sala</button>
+          <button id="settingsCloseRoomButton" class="btn btn-danger settings-close-room-button" type="button">Fechar
+            sala</button>
         </section>
       </div>
 
@@ -297,6 +318,26 @@
     </div>
   </dialog>
 
+  <dialog id="endActivityDialog" class="settings-dialog compact-dialog">
+    <div class="dialog-shell close-room-shell">
+      <div class="dialog-header">
+        <div>
+          <span class="kicker">ENCERRAR PARTIDA</span>
+          <h2>Voltar todos ao lobby?</h2>
+        </div>
+        <button id="cancelEndActivityTop" class="dialog-close" type="button">Fechar</button>
+      </div>
+      <div class="dialog-content">
+        <p class="close-room-warning">O progresso e as respostas desta sessão serão apagados. A sala, as configurações,
+          o PDF e o banco de questões serão mantidos.</p>
+      </div>
+      <div class="dialog-footer">
+        <button id="cancelEndActivityButton" class="btn btn-secondary" type="button">Cancelar</button>
+        <button id="confirmEndActivityButton" class="btn btn-danger" type="button">Encerrar partida</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="roomClosedOverlay" class="room-closed-overlay" hidden role="alertdialog" aria-modal="true">
     <div class="room-closed-card">
       <img src="./assets/qlash-mascot.png" alt="Qlashh" class="room-closed-mascot">
@@ -316,6 +357,7 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260823-20"></script>
+  <script type="module" src="./js/arena.js?v=20260824-21"></script>
 </body>
+
 </html>

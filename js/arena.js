@@ -31,6 +31,10 @@ import {
   finalizeQuestionGame,
   submitPdfAnswers,
   finalizePdfGame,
+  setAnswerReviewVote,
+  finalizePeerReview,
+  returnRoomToLobby,
+  endCurrentActivity,
   listenRoomMeta,
   listenPlayers,
   listenMembers,
@@ -39,6 +43,8 @@ import {
   listenQuestionFeedback,
   listenProgress,
   listenPdfResponses,
+  listenResponses,
+  listenAnswerVotes,
   getMyPdfResponse
 } from "./room-service.js";
 import { QlashVoiceChat } from "./voice-service.js";
@@ -67,10 +73,13 @@ const state = {
   feedback: {},
   progress: {},
   pdfResponses: {},
+  responses: {},
+  answerVotes: {},
   unsubs: [],
   questionTimer: null,
   pdfTimer: null,
   countdownTimer: null,
+  returnLobbyTimer: null,
   countdownLastValue: null,
   voiceAutoKey: "",
   voiceJoinInFlight: false,
@@ -206,6 +215,18 @@ function roomPlayerStorageKey(code) { return `qlash:roomPlayer:${code}`; }
 function lastRoomCodeStorageKey() { return "qlash:lastRoomCode"; }
 function pdfDraftStorageKey(code, playerId) { return `qlash:pdfDraft:${code}:${playerId}`; }
 function questionDraftStorageKey(code, playerId, qid) { return `qlash:questionDraft:${code}:${playerId}:${qid}`; }
+function clearCurrentActivityDrafts(code = state.roomCode, playerId = state.playerId) {
+  if (!code || !playerId) return;
+  localStorage.removeItem(pdfDraftStorageKey(code, playerId));
+  const prefix = `qlash:questionDraft:${code}:${playerId}:`;
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(prefix)) localStorage.removeItem(key);
+  }
+  state.pdfDraftAnswers = [];
+  state.pdfAnswerIndex = 0;
+  state.current = null;
+}
 function clearStoredRoomState(code, playerId = state.playerId) {
   if (!code) return;
   localStorage.removeItem(roomPlayerStorageKey(code));
@@ -505,15 +526,22 @@ function applyInviteMode() {
 async function showHome({ leave = false } = {}) {
   const previousCode = state.roomCode;
   const previousPlayerId = state.playerId;
-  try { await voiceChat.leave(); } catch {}
-  try { await state.pdfViewer?.destroy?.(); } catch {}
-  state.pdfViewer = null;
+
   if (leave && previousCode && previousPlayerId) {
-    try { await leaveRoom(previousCode, previousPlayerId); } catch {}
+    try {
+      await leaveRoom(previousCode, previousPlayerId);
+    } catch (error) {
+      toast(error.message || "Não foi possível sair da sala. Tente novamente.", "error");
+      return false;
+    }
     clearStoredRoomState(previousCode, previousPlayerId);
   } else {
     await clearPresenceListener({ cancelDisconnect: true });
   }
+
+  try { await voiceChat.leave(); } catch {}
+  try { await state.pdfViewer?.destroy?.(); } catch {}
+  state.pdfViewer = null;
   clearRoomListeners();
   state.roomCode = null;
   state.meta = null;
@@ -521,6 +549,8 @@ async function showHome({ leave = false } = {}) {
   state.players = {};
   state.members = {};
   state.scores = {};
+  state.responses = {};
+  state.answerVotes = {};
   state.voiceAutoKey = "";
   state.voicePermissionError = "";
   state.roomClosedNotified = false;
@@ -534,6 +564,7 @@ async function showHome({ leave = false } = {}) {
   lobbyContentPanel.innerHTML = "";
   history.replaceState({}, "", "./arena.html");
   applyInviteMode();
+  return true;
 }
 
 function clearRoomListeners() {
@@ -544,9 +575,11 @@ function clearRoomListeners() {
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
   clearInterval(state.countdownTimer);
+  clearTimeout(state.returnLobbyTimer);
   state.questionTimer = null;
   state.pdfTimer = null;
   state.countdownTimer = null;
+  state.returnLobbyTimer = null;
 }
 
 async function enterRoom(code) {
@@ -555,6 +588,8 @@ async function enterRoom(code) {
   state.players = {};
   state.members = {};
   state.scores = {};
+  state.responses = {};
+  state.answerVotes = {};
   state.voiceAutoKey = "";
   state.voicePermissionError = "";
   state.roomClosedNotified = false;
@@ -595,21 +630,28 @@ function setupRoomListeners(code) {
       if (state.closingRoomLocally) return;
       return showRoomClosedNotice();
     }
-    const phaseChanged = state.meta?.phase !== meta.phase;
+    const previousPhase = state.meta?.phase || "";
+    const phaseChanged = previousPhase !== meta.phase;
     state.meta = meta;
+    if (phaseChanged && meta.phase === "lobby" && previousPhase && previousPhase !== "lobby") {
+      clearCurrentActivityDrafts();
+    }
     if (meta.voiceEnabled === false && voiceChat.active) {
       try { await voiceChat.leave(); } catch {}
       state.voiceAutoKey = "";
     }
     renderPhaseHeader();
     renderRoomActions();
+    renderSessionActions();
     renderPlayers();
+    scheduleAutomaticLobbyReturn();
     if (meta.voiceEnabled !== false && Object.keys(state.players).length) ensureAutomaticVoice({ notify: true }).catch(() => {});
     if (phaseChanged || !gameContent.dataset.phase) await renderPhase(true);
     else if (meta.phase === "lobby") {
       renderLobby();
       renderLobbyContentPanel();
     }
+    if (meta.phase === "reviewing" && isOwner()) finalizePeerReview(code).catch(() => {});
     if (settingsDialog.open) paintSettingsFromState();
   }));
   state.unsubs.push(listenPlayers(code, async (players) => {
@@ -619,9 +661,21 @@ function setupRoomListeners(code) {
     if (isOwner() && state.meta?.phase === "answering") await finalizeQuestionGame(code);
     if (isOwner() && state.meta?.phase === "pdfAnswering") await finalizePdfGame(code);
   }));
-  state.unsubs.push(listenMembers(code, (members) => {
+  state.unsubs.push(listenMembers(code, async (members) => {
     state.members = members;
-    if (state.meta?.phase === "answering" && state.progress[state.playerId]?.done) renderWaitingForOthers();
+    renderPlayers();
+    if (state.meta?.phase === "answering") {
+      if (state.progress[state.playerId]?.done) renderWaitingForOthers();
+      if (isOwner()) await finalizeQuestionGame(code);
+    }
+    if (state.meta?.phase === "pdfAnswering") {
+      if (state.pdfResponses[state.playerId]) renderPdfWaiting();
+      if (isOwner()) await finalizePdfGame(code);
+    }
+    if (state.meta?.phase === "reviewing") {
+      renderPeerReview();
+      if (isOwner()) await finalizePeerReview(code);
+    }
   }));
   state.unsubs.push(listenScores(code, (scores) => { state.scores = scores; renderPlayers(); if (state.meta?.phase === "finished") renderFinished(); }));
   state.unsubs.push(listenQuestions(code, (questions) => {
@@ -651,6 +705,18 @@ function setupRoomListeners(code) {
     state.pdfResponses = responses;
     renderPlayers();
     if (state.meta?.phase === "pdfAnswering" && isOwner()) await finalizePdfGame(code);
+    if (state.meta?.phase === "reviewing" && state.meta?.reviewMode === "pdf") renderPeerReview();
+  }));
+  state.unsubs.push(listenResponses(code, (responses) => {
+    state.responses = responses;
+    if (state.meta?.phase === "reviewing" && state.meta?.reviewMode === "questions") renderPeerReview();
+  }));
+  state.unsubs.push(listenAnswerVotes(code, async (votes) => {
+    state.answerVotes = votes;
+    if (state.meta?.phase === "reviewing") {
+      renderPeerReview();
+      if (isOwner()) await finalizePeerReview(code);
+    }
   }));
 }
 
@@ -697,6 +763,32 @@ function renderRoomActions() {
   const visibleButtons = [copyCode, copyLink, settings].filter((button) => button && !button.hidden);
   bar.hidden = visibleButtons.length === 0;
   bar.classList.toggle("owner-actions-visible", owner);
+}
+
+function renderSessionActions() {
+  const bar = $("#sessionActionBar");
+  const endButton = $("#endCurrentActivityButton");
+  const leaveButton = $("#activeLeaveRoomButton");
+  if (!bar || !state.meta) return;
+  const ownerCanEnd = ["countdown", "answering", "pdfAnswering", "reviewing"].includes(state.meta.phase) && isOwner();
+  const studentCanLeave = ["countdown", "answering", "pdfAnswering", "reviewing", "finished"].includes(state.meta.phase) && !isOwner();
+  if (endButton) endButton.hidden = !ownerCanEnd;
+  if (leaveButton) leaveButton.hidden = !studentCanLeave;
+  bar.hidden = !(ownerCanEnd || studentCanLeave);
+  bar.classList.toggle("owner-session-action", isOwner());
+}
+
+function scheduleAutomaticLobbyReturn() {
+  clearTimeout(state.returnLobbyTimer);
+  state.returnLobbyTimer = null;
+  if (!isOwner() || state.meta?.phase !== "finished") return;
+  const target = Number(state.meta.returnToLobbyAt || 0);
+  if (!target) return;
+  const delay = Math.max(0, target - (Date.now() + state.serverOffset));
+  state.returnLobbyTimer = setTimeout(async () => {
+    try { await returnRoomToLobby(state.roomCode); }
+    catch (error) { console.warn("Não foi possível retornar a sala ao lobby automaticamente.", error); }
+  }, delay + 80);
 }
 
 async function ensureAutomaticVoice({ force = false, notify = true } = {}) {
@@ -805,6 +897,7 @@ function renderPhaseHeader() {
     countdown: "Preparando atividade",
     answering: "Atividade em andamento",
     pdfAnswering: "Atividade em PDF",
+    reviewing: "Avaliação das respostas",
     finished: "Atividade concluída"
   };
   const inviteAllowed = canInviteFromRoom();
@@ -846,6 +939,7 @@ async function renderPhase(force = false) {
     if (state.meta.phase === "countdown") renderCountdown();
     else if (state.meta.phase === "answering") await renderCurrentQuestion();
     else if (state.meta.phase === "pdfAnswering") await renderPdfActivity();
+    else if (state.meta.phase === "reviewing") renderPeerReview();
     else if (state.meta.phase === "finished") renderFinished();
   }
 }
@@ -1209,8 +1303,9 @@ async function submitAndNext(value, button) {
 
 function renderWaitingForOthers() {
   clearInterval(state.questionTimer);
-  const done = Object.values(state.progress).filter((p) => p?.done).length;
-  const total = Math.max(1, Object.keys(state.members || {}).length);
+  const memberIds = Object.keys(state.members || {});
+  const done = memberIds.filter((id) => state.progress[id]?.done === true).length;
+  const total = Math.max(1, memberIds.length);
   gameContent.innerHTML = `
     <div class="center-state"><div class="center-state-inner">
       <img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
@@ -1353,7 +1448,7 @@ function startPdfTimer() {
       clearInterval(state.pdfTimer);
       const existing = await getMyPdfResponse(state.roomCode, state.playerId);
       if (!existing) await submitPdfFromDrafts(null, true);
-      if (isOwner()) await finalizePdfGame(state.roomCode, { force: true });
+      if (isOwner()) setTimeout(() => finalizePdfGame(state.roomCode, { force: true }).catch(() => {}), 1200);
     }
   };
   tick();
@@ -1361,9 +1456,180 @@ function startPdfTimer() {
 }
 function renderPdfWaiting() {
   clearInterval(state.pdfTimer);
-  const done = Object.keys(state.pdfResponses).length;
-  const total = Math.max(1, Object.keys(state.members || {}).length);
+  const memberIds = Object.keys(state.members || {});
+  const done = memberIds.filter((id) => Boolean(state.pdfResponses[id])).length;
+  const total = Math.max(1, memberIds.length);
   gameContent.innerHTML = `<div class="center-state"><div class="center-state-inner"><img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh"><h2>Respostas enviadas</h2><p>A atividade termina quando todos os integrantes da sala enviarem as respostas.</p><div class="completion-meter"><strong>${done}/${total}</strong><span>jogadores concluíram</span></div></div></div>`;
+}
+
+function normalizeStoredAnswers(value) {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== "object") return [];
+  return Object.keys(value).sort((a, b) => Number(a) - Number(b)).map((key) => value[key]);
+}
+
+function mathMultilineDisplayHtml(value, className = "") {
+  const lines = String(value ?? "").split(/\n/);
+  return `<div class="math-review-lines ${className}">${lines.map((line) => line.trim() ? mathDisplayHtml(line, "review-answer-math") : '<span class="review-empty-line"></span>').join("")}</div>`;
+}
+
+function reviewVoteBucket(mode, questionKey, answerPlayerId) {
+  return state.answerVotes?.[mode]?.[String(questionKey)]?.[answerPlayerId] || {};
+}
+
+function reviewVoteCounts(mode, questionKey, answerPlayerId) {
+  const values = Object.values(reviewVoteBucket(mode, questionKey, answerPlayerId));
+  return {
+    correct: values.filter((vote) => vote === "correct").length,
+    incorrect: values.filter((vote) => vote === "incorrect").length
+  };
+}
+
+function myReviewVote(mode, questionKey, answerPlayerId) {
+  return reviewVoteBucket(mode, questionKey, answerPlayerId)?.[state.playerId] || "";
+}
+
+function buildReviewTargets() {
+  const members = state.members || {};
+  const memberIds = Object.keys(members);
+  const targets = [];
+  if (state.meta?.reviewMode === "questions") {
+    for (const [qid, question] of Object.entries(state.questions || {})) {
+      if (question?.type !== "discursive") continue;
+      for (const playerId of memberIds) {
+        const response = state.responses?.[qid]?.[playerId];
+        targets.push({
+          mode: "questions",
+          questionKey: qid,
+          questionLabel: "Questão discursiva",
+          questionHtml: mathDisplayHtml(question.text, "review-question-math"),
+          answerPlayerId: playerId,
+          nickname: members[playerId]?.nickname || state.players[playerId]?.nickname || "Jogador",
+          value: String(response?.value || ""),
+          empty: !String(response?.value || "").trim() || Boolean(response?.timedOut)
+        });
+      }
+    }
+    return targets;
+  }
+
+  const count = Math.max(1, Number(state.meta?.pdfQuestionCount || 1));
+  for (let index = 0; index < count; index++) {
+    for (const playerId of memberIds) {
+      const answers = normalizeStoredAnswers(state.pdfResponses?.[playerId]?.answers);
+      const value = String(answers[index] || "");
+      targets.push({
+        mode: "pdf",
+        questionKey: String(index),
+        questionLabel: `Questão ${index + 1}`,
+        questionHtml: `<strong class="review-pdf-question-title">Questão ${index + 1}</strong>`,
+        answerPlayerId: playerId,
+        nickname: members[playerId]?.nickname || state.players[playerId]?.nickname || "Jogador",
+        value,
+        empty: !value.trim()
+      });
+    }
+  }
+  return targets;
+}
+
+async function initReviewPdfViewer() {
+  const root = $("#reviewPdfViewerRoot");
+  if (!root || root.dataset.loading === "true" || root.dataset.ready === "true") return;
+  root.dataset.loading = "true";
+  try {
+    const source = state.pdfSource || await getRoomPdfSource(state.roomCode, state.meta);
+    if (!source) throw new Error("PDF indisponível para consulta.");
+    state.pdfSource = source;
+    try { await state.pdfViewer?.destroy?.(); } catch {}
+    state.pdfViewer = new QlashPdfViewer(root, {
+      source,
+      filename: state.meta.pdfName || "Atividade.pdf",
+      onError: () => toast("Não foi possível abrir o PDF durante a avaliação.", "error")
+    });
+    await Promise.resolve(state.pdfViewer.init());
+    root.dataset.ready = "true";
+  } catch (error) {
+    root.innerHTML = `<div class="empty-note">${escapeHtml(error.message || "Não foi possível abrir o PDF.")}</div>`;
+  } finally {
+    root.dataset.loading = "false";
+  }
+}
+
+function renderPeerReviewDynamic() {
+  const host = $("#peerReviewDynamic");
+  if (!host || state.meta?.phase !== "reviewing") return;
+  const targets = buildReviewTargets();
+  const voteableByMe = targets.filter((target) => !target.empty && target.answerPlayerId !== state.playerId);
+  const votedByMe = voteableByMe.filter((target) => Boolean(myReviewVote(target.mode, target.questionKey, target.answerPlayerId))).length;
+  const groups = new Map();
+  for (const target of targets) {
+    const key = `${target.mode}:${target.questionKey}`;
+    if (!groups.has(key)) groups.set(key, { label: target.questionLabel, questionHtml: target.questionHtml, targets: [] });
+    groups.get(key).targets.push(target);
+  }
+
+  host.innerHTML = `
+      <div class="peer-review-intro">
+        <div><span class="kicker">AVALIAÇÃO EM GRUPO</span><h2>Confira as respostas da turma</h2><p>${state.meta.reviewMode === "pdf" ? "Consulte o PDF e avalie cada resposta como correta ou incorreta." : "As questões discursivas são avaliadas pela turma. As múltiplas escolhas já foram corrigidas automaticamente."}</p></div>
+        <div class="review-progress"><strong>${votedByMe}/${voteableByMe.length}</strong><span>avaliações feitas por você</span></div>
+      </div>
+      <div class="peer-review-groups">
+        ${[...groups.values()].map((group) => `
+          <section class="peer-review-group">
+            <div class="peer-review-question-head"><span>${escapeHtml(group.label)}</span>${group.questionHtml}</div>
+            <div class="peer-review-answer-grid">
+              ${group.targets.map((target) => {
+                const counts = reviewVoteCounts(target.mode, target.questionKey, target.answerPlayerId);
+                const mine = myReviewVote(target.mode, target.questionKey, target.answerPlayerId);
+                const isMine = target.answerPlayerId === state.playerId;
+                return `<article class="peer-answer-card ${target.empty ? "empty-answer" : ""} ${isMine ? "my-answer" : ""}">
+                  <div class="peer-answer-head"><strong>${escapeHtml(target.nickname)}</strong>${isMine ? '<span class="mini-badge">Sua resposta</span>' : ""}</div>
+                  <div class="peer-answer-content">${target.empty ? '<span class="empty-answer-label">Sem resposta</span>' : mathMultilineDisplayHtml(target.value)}</div>
+                  <div class="peer-answer-vote-summary"><span>${counts.correct} correta</span><span>${counts.incorrect} incorreta</span></div>
+                  ${!isMine && !target.empty ? `<div class="peer-answer-actions">
+                    <button class="review-vote-button correct ${mine === "correct" ? "active" : ""}" data-review-mode="${target.mode}" data-review-key="${escapeHtml(String(target.questionKey))}" data-review-author="${escapeHtml(target.answerPlayerId)}" data-review-vote="correct" type="button">Correta</button>
+                    <button class="review-vote-button incorrect ${mine === "incorrect" ? "active" : ""}" data-review-mode="${target.mode}" data-review-key="${escapeHtml(String(target.questionKey))}" data-review-author="${escapeHtml(target.answerPlayerId)}" data-review-vote="incorrect" type="button">Incorreta</button>
+                  </div>` : `<div class="peer-answer-status">${target.empty ? "Resposta não enviada" : "A turma avalia sua resposta"}</div>`}
+                </article>`;
+              }).join("")}
+            </div>
+          </section>`).join("") || '<div class="empty-note">Não há respostas que precisem de avaliação.</div>'}
+      </div>
+      <div class="review-waiting-note">${voteableByMe.length === votedByMe ? "Suas avaliações estão concluídas. Aguardando o restante da turma." : "Avalie todas as respostas disponíveis para concluir esta etapa."}</div>`;
+
+  $$('[data-review-vote]', host).forEach((button) => button.addEventListener("click", async () => {
+    const mode = button.dataset.reviewMode;
+    const questionKey = button.dataset.reviewKey;
+    const author = button.dataset.reviewAuthor;
+    const vote = button.dataset.reviewVote;
+    const next = myReviewVote(mode, questionKey, author) === vote ? null : vote;
+    try {
+      await setAnswerReviewVote(state.roomCode, mode, questionKey, author, state.playerId, next);
+    } catch (error) {
+      toast(error.message || "Não foi possível registrar a avaliação.", "error");
+    }
+  }));
+}
+
+function renderPeerReview() {
+  if (state.meta?.phase !== "reviewing") return;
+  clearInterval(state.questionTimer);
+  clearInterval(state.pdfTimer);
+  const reviewMode = state.meta.reviewMode === "pdf" ? "pdf" : "questions";
+  const currentPage = $(".peer-review-page", gameContent);
+  if (!currentPage || currentPage.dataset.reviewMode !== reviewMode) {
+    gameContent.innerHTML = `
+      <div class="peer-review-page" data-review-mode="${reviewMode}">
+        ${reviewMode === "pdf" ? `<section class="pdf-viewer-card pdf-viewer-wide custom-pdf-card review-pdf-viewer-card">
+          <div class="pdf-viewer-head"><div><span class="kicker">MATERIAL PARA CONSULTA</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div></div>
+          <div id="reviewPdfViewerRoot" class="qlash-pdf-viewer" aria-label="PDF da atividade durante a avaliação"></div>
+        </section>` : ""}
+        <div id="peerReviewDynamic" class="peer-review-dynamic"></div>
+      </div>`;
+    if (reviewMode === "pdf") initReviewPdfViewer().catch(() => {});
+  }
+  renderPeerReviewDynamic();
 }
 
 function renderFinished() {
@@ -1373,15 +1639,18 @@ function renderFinished() {
     <div class="center-state finished-state"><div class="center-state-inner wide-finish">
       <img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
       <h2>Atividade concluída</h2>
-      <p>Todos os integrantes da sala chegaram ao final.</p>
+      <p>Todos chegaram ao final. A sala voltará ao lobby em alguns segundos para que vocês possam iniciar outra sessão.</p>
       ${state.meta?.scoringEnabled && state.meta?.activityMode === "questions" ? `<div class="ranking">${players.map((p,i)=>`<div class="rank-row"><span class="rank-pos">${i+1}º</span><span>${escapeHtml(p.nickname)}</span><span class="rank-score">${p.score} pts</span></div>`).join("")}</div>` : ""}
       ${isOwner() ? feedbackSummary : ""}
       <div class="owner-actions">${isOwner()
-        ? '<button id="finishSettingsButton" class="btn btn-secondary" type="button">Configurações da sala</button>'
-        : '<button id="leaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button>'}</div>
+        ? '<button id="returnLobbyNowButton" class="btn btn-primary" type="button">Voltar ao lobby agora</button>'
+        : '<span class="status-chip">Aguardando retorno ao lobby</span>'}</div>
     </div></div>`;
-  $("#leaveRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
-  $("#finishSettingsButton")?.addEventListener("click", () => { paintSettingsFromState(); settingsDialog.showModal(); });
+  $("#returnLobbyNowButton")?.addEventListener("click", async (event) => {
+    setBusy(event.currentTarget, true, "Voltando...");
+    try { await returnRoomToLobby(state.roomCode); }
+    catch (error) { toast(error.message || "Não foi possível voltar ao lobby.", "error"); setBusy(event.currentTarget, false); }
+  });
 }
 
 function setupNumericControls() {
@@ -1578,6 +1847,23 @@ $("#joinForm").addEventListener("submit", async (event) => {
 });
 $("#copyCodeButton").addEventListener("click", async () => { await copyPlainText(state.roomCode); toast("Código copiado.", "success"); });
 $("#copyRoomLinkButton").addEventListener("click", async () => { await copyPlainText(buildInviteUrl(state.roomCode)); toast("Link copiado.", "success"); });
+$("#activeLeaveRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
+$("#endCurrentActivityButton")?.addEventListener("click", () => $("#endActivityDialog")?.showModal());
+$("#cancelEndActivityTop")?.addEventListener("click", () => $("#endActivityDialog")?.close());
+$("#cancelEndActivityButton")?.addEventListener("click", () => $("#endActivityDialog")?.close());
+$("#confirmEndActivityButton")?.addEventListener("click", async (event) => {
+  if (!state.roomCode || !isOwner()) return;
+  setBusy(event.currentTarget, true, "Encerrando...");
+  try {
+    await endCurrentActivity(state.roomCode);
+    $("#endActivityDialog")?.close();
+    toast("Partida encerrada. Todos voltaram ao lobby.", "success");
+  } catch (error) {
+    toast(error.message || "Não foi possível encerrar a partida.", "error");
+  } finally {
+    setBusy(event.currentTarget, false);
+  }
+});
 $("#cancelCloseRoomTop")?.addEventListener("click", () => $("#closeRoomDialog")?.close());
 $("#cancelCloseRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.close());
 $("#confirmCloseRoomButton")?.addEventListener("click", async (event) => {

@@ -203,16 +203,45 @@ export async function leaveRoom(code, playerId) {
   if (!code || !playerId) return;
   try { await presenceDisconnectTask?.cancel?.(); } catch {}
   await clearPresenceListener();
-  await Promise.allSettled([
-    remove(ref(db, `rooms/${code}/players/${playerId}`)),
-    remove(ref(db, `rooms/${code}/members/${playerId}`)),
-    remove(ref(db, `rooms/${code}/progress/${playerId}`)),
-    remove(ref(db, `rooms/${code}/playerOrders/${playerId}`)),
-    remove(ref(db, `rooms/${code}/pdfResponses/${playerId}`)),
-    remove(ref(db, `scores/${code}/${playerId}`)),
-    remove(ref(db, `voiceRooms/${code}/participants/${playerId}`)),
-    remove(ref(db, `voiceRooms/${code}/signals/${playerId}`))
+
+  // Apaga primeiro os dados da sessão enquanto o jogador ainda pertence à sala.
+  // Assim a saída explícita deixa de contar esse participante nas esperas/avaliações.
+  const [responsesSnap, feedbackSnap, votesSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/responses`)),
+    get(ref(db, `rooms/${code}/questionFeedback`)),
+    get(ref(db, `rooms/${code}/answerVotes`))
   ]);
+  const writes = {};
+  const responses = responsesSnap.val() || {};
+  for (const qid of Object.keys(responses)) {
+    if (responses[qid]?.[playerId] !== undefined) writes[`rooms/${code}/responses/${qid}/${playerId}`] = null;
+  }
+  const feedback = feedbackSnap.val() || {};
+  for (const qid of Object.keys(feedback)) {
+    if (feedback[qid]?.[playerId] !== undefined) writes[`rooms/${code}/questionFeedback/${qid}/${playerId}`] = null;
+  }
+  const votes = votesSnap.val() || {};
+  for (const [mode, modeData] of Object.entries(votes)) {
+    for (const [questionKey, questionData] of Object.entries(modeData || {})) {
+      for (const [answerPlayerId, voterData] of Object.entries(questionData || {})) {
+        if (answerPlayerId === playerId) writes[`rooms/${code}/answerVotes/${mode}/${questionKey}/${answerPlayerId}`] = null;
+        else if (voterData?.[playerId] !== undefined) writes[`rooms/${code}/answerVotes/${mode}/${questionKey}/${answerPlayerId}/${playerId}`] = null;
+      }
+    }
+  }
+  writes[`rooms/${code}/progress/${playerId}`] = null;
+  writes[`rooms/${code}/playerOrders/${playerId}`] = null;
+  writes[`rooms/${code}/pdfResponses/${playerId}`] = null;
+  writes[`scores/${code}/${playerId}`] = null;
+  if (Object.keys(writes).length) await update(ref(db), writes);
+
+  await Promise.allSettled([
+    remove(ref(db, `voiceRooms/${code}/participants/${playerId}`)),
+    remove(ref(db, `voiceRooms/${code}/signals/${playerId}`)),
+    remove(ref(db, `rooms/${code}/players/${playerId}`))
+  ]);
+  // A associação permanente é removida por último. Reload/queda de conexão não chama esta função.
+  await remove(ref(db, `rooms/${code}/members/${playerId}`));
   await cleanupRoomIfEmpty(code);
 }
 
@@ -429,6 +458,7 @@ export async function completeGameStart(code) {
     remove(ref(db, `rooms/${code}/progress`)),
     remove(ref(db, `rooms/${code}/playerOrders`)),
     remove(ref(db, `rooms/${code}/pdfResponses`)),
+    remove(ref(db, `rooms/${code}/answerVotes`)),
     remove(ref(db, `scores/${code}`))
   ]);
 
@@ -531,6 +561,56 @@ export async function setQuestionFeedback(code, qid, playerId, vote) {
   await set(target, vote);
 }
 
+function memberIdsFrom(value) {
+  return Object.keys(value || {});
+}
+
+function normalizeStoredArray(value) {
+  if (Array.isArray(value)) return value;
+  if (!value || typeof value !== "object") return [];
+  return Object.keys(value).sort((a, b) => Number(a) - Number(b)).map((key) => value[key]);
+}
+
+async function calculateQuestionScores(code, meta, memberIds, questions, responses, keys, answerVotes = {}) {
+  if (!meta.scoringEnabled) return;
+  const scores = {};
+  memberIds.forEach((id) => { scores[id] = 0; });
+  for (const [qid, question] of Object.entries(questions || {})) {
+    for (const playerId of memberIds) {
+      const response = responses?.[qid]?.[playerId];
+      if (!response || response.timedOut) continue;
+      if (question.type === "multiple") {
+        if (Number(response.value) === Number(keys?.[qid]?.correctIndex)) {
+          scores[playerId] += Number(question.points ?? 100);
+        }
+        continue;
+      }
+      const value = String(response.value || "").trim();
+      if (!value) continue;
+      const voteValues = Object.values(answerVotes?.questions?.[qid]?.[playerId] || {});
+      const correct = voteValues.filter((vote) => vote === "correct").length;
+      const incorrect = voteValues.filter((vote) => vote === "incorrect").length;
+      // Discursivas valem pontos quando a maioria da turma que podia votar considera a resposta correta.
+      if (correct > incorrect || (memberIds.length <= 1 && value)) {
+        scores[playerId] += Number(question.points ?? 100);
+      }
+    }
+  }
+  await set(ref(db, `scores/${code}`), scores);
+}
+
+async function markSessionFinished(code, patch = {}) {
+  const now = await getServerNow();
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "finished",
+    phaseEndsAt: 0,
+    finishedAt: now,
+    returnToLobbyAt: now + 5000,
+    updatedAt: now,
+    ...patch
+  });
+}
+
 export async function finalizeQuestionGame(code) {
   const user = auth.currentUser;
   const [metaSnap, progressSnap, questionsSnap, responsesSnap, keysSnap, membersSnap] = await Promise.all([
@@ -543,31 +623,29 @@ export async function finalizeQuestionGame(code) {
   ]);
   const meta = metaSnap.val();
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) return false;
+  if (meta.phase !== "answering") return false;
   const progress = progressSnap.val() || {};
   const members = membersSnap.val() || {};
-  const memberIds = Object.keys(members);
+  const memberIds = memberIdsFrom(members);
   if (!memberIds.length || !memberIds.every((id) => progress[id]?.done === true)) return false;
 
-  if (meta.scoringEnabled) {
-    const questions = questionsSnap.val() || {};
-    const responses = responsesSnap.val() || {};
-    const keys = keysSnap.val() || {};
-    const scores = {};
-    memberIds.forEach((id) => { scores[id] = 0; });
-    for (const [qid, question] of Object.entries(questions)) {
-      for (const playerId of memberIds) {
-        const response = responses[qid]?.[playerId];
-        if (!response || response.timedOut) continue;
-        if (question.type === "multiple") {
-          if (Number(response.value) === Number(keys[qid]?.correctIndex)) scores[playerId] += Number(question.points ?? 100);
-        } else if (String(response.value || "").trim()) {
-          scores[playerId] += Number(question.points ?? 100);
-        }
-      }
-    }
-    await set(ref(db, `scores/${code}`), scores);
+  const questions = questionsSnap.val() || {};
+  const responses = responsesSnap.val() || {};
+  const discursiveIds = Object.entries(questions).filter(([, question]) => question?.type === "discursive").map(([qid]) => qid);
+  if (discursiveIds.length) {
+    const now = await getServerNow();
+    await update(ref(db, `rooms/${code}/meta`), {
+      phase: "reviewing",
+      reviewMode: "questions",
+      reviewStartedAt: now,
+      phaseEndsAt: 0,
+      updatedAt: now
+    });
+    return "reviewing";
   }
-  await update(ref(db, `rooms/${code}/meta`), { phase: "finished", phaseEndsAt: 0, updatedAt: await getServerNow() });
+
+  await calculateQuestionScores(code, meta, memberIds, questions, responses, keysSnap.val() || {}, {});
+  await markSessionFinished(code, { reviewMode: "" });
   return true;
 }
 
@@ -588,11 +666,146 @@ export async function finalizePdfGame(code, { force = false } = {}) {
   ]);
   const meta = metaSnap.val();
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) return false;
+  if (meta.phase !== "pdfAnswering") return false;
   const members = membersSnap.val() || {};
   const responses = responsesSnap.val() || {};
-  if (!force && !Object.keys(members).every((id) => responses[id])) return false;
-  await update(ref(db, `rooms/${code}/meta`), { phase: "finished", phaseEndsAt: 0, updatedAt: await getServerNow() });
+  const memberIds = memberIdsFrom(members);
+  if (!force && !memberIds.every((id) => responses[id])) return false;
+  const now = await getServerNow();
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "reviewing",
+    reviewMode: "pdf",
+    reviewStartedAt: now,
+    phaseEndsAt: 0,
+    updatedAt: now
+  });
+  return "reviewing";
+}
+
+export async function setAnswerReviewVote(code, mode, questionKey, answerPlayerId, voterId, vote) {
+  if (!code || !answerPlayerId || !voterId || answerPlayerId === voterId) return;
+  if (mode !== "questions" && mode !== "pdf") throw new Error("Avaliação inválida.");
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta || meta.phase !== "reviewing" || meta.reviewMode !== mode) throw new Error("A avaliação não está disponível agora.");
+  const member = await get(ref(db, `rooms/${code}/members/${voterId}`));
+  if (!member.exists()) throw new Error("Você não faz mais parte desta sala.");
+  const target = ref(db, `rooms/${code}/answerVotes/${mode}/${questionKey}/${answerPlayerId}/${voterId}`);
+  if (vote !== "correct" && vote !== "incorrect") return remove(target);
+  await set(target, vote);
+}
+
+function reviewIsComplete(meta, memberIds, questions, responses, pdfResponses, answerVotes) {
+  const requiredVotePresent = (mode, questionKey, answerPlayerId, voterId) => {
+    const value = answerVotes?.[mode]?.[questionKey]?.[answerPlayerId]?.[voterId];
+    return value === "correct" || value === "incorrect";
+  };
+
+  if (meta.reviewMode === "questions") {
+    for (const [qid, question] of Object.entries(questions || {})) {
+      if (question?.type !== "discursive") continue;
+      for (const answerPlayerId of memberIds) {
+        const response = responses?.[qid]?.[answerPlayerId];
+        const value = String(response?.value || "").trim();
+        if (!value || response?.timedOut) continue;
+        for (const voterId of memberIds) {
+          if (voterId === answerPlayerId) continue;
+          if (!requiredVotePresent("questions", qid, answerPlayerId, voterId)) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  const count = Math.max(1, Number(meta.pdfQuestionCount || 1));
+  for (const answerPlayerId of memberIds) {
+    const answers = normalizeStoredArray(pdfResponses?.[answerPlayerId]?.answers);
+    for (let index = 0; index < count; index++) {
+      const value = String(answers[index] || "").trim();
+      if (!value) continue;
+      for (const voterId of memberIds) {
+        if (voterId === answerPlayerId) continue;
+        if (!requiredVotePresent("pdf", String(index), answerPlayerId, voterId)) return false;
+      }
+    }
+  }
   return true;
+}
+
+export async function finalizePeerReview(code) {
+  const user = auth.currentUser;
+  const [metaSnap, membersSnap, questionsSnap, responsesSnap, pdfResponsesSnap, votesSnap, keysSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/members`)),
+    get(ref(db, `rooms/${code}/questions`)),
+    get(ref(db, `rooms/${code}/responses`)),
+    get(ref(db, `rooms/${code}/pdfResponses`)),
+    get(ref(db, `rooms/${code}/answerVotes`)),
+    get(ref(db, `roomSecrets/${code}/keys`))
+  ]);
+  const meta = metaSnap.val();
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid || meta.phase !== "reviewing") return false;
+  const members = membersSnap.val() || {};
+  const memberIds = memberIdsFrom(members);
+  const questions = questionsSnap.val() || {};
+  const responses = responsesSnap.val() || {};
+  const pdfResponses = pdfResponsesSnap.val() || {};
+  const answerVotes = votesSnap.val() || {};
+  if (!reviewIsComplete(meta, memberIds, questions, responses, pdfResponses, answerVotes)) return false;
+
+  if (meta.reviewMode === "questions") {
+    await calculateQuestionScores(code, meta, memberIds, questions, responses, keysSnap.val() || {}, answerVotes);
+  }
+  await markSessionFinished(code, { reviewMode: meta.reviewMode || "" });
+  return true;
+}
+
+async function clearCurrentSessionData(code) {
+  await Promise.allSettled([
+    remove(ref(db, `rooms/${code}/responses`)),
+    remove(ref(db, `rooms/${code}/progress`)),
+    remove(ref(db, `rooms/${code}/playerOrders`)),
+    remove(ref(db, `rooms/${code}/pdfResponses`)),
+    remove(ref(db, `rooms/${code}/answerVotes`)),
+    remove(ref(db, `scores/${code}`))
+  ]);
+}
+
+export async function returnRoomToLobby(code) {
+  const user = auth.currentUser;
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o criador pode retornar a sala ao lobby.");
+  if (meta.phase === "closed") return false;
+  const now = await getServerNow();
+  // Faz o retorno e a limpeza da sessão em uma única atualização para ninguém ver um lobby com dados antigos.
+  await update(ref(db), {
+    [`rooms/${code}/responses`]: null,
+    [`rooms/${code}/progress`]: null,
+    [`rooms/${code}/playerOrders`]: null,
+    [`rooms/${code}/pdfResponses`]: null,
+    [`rooms/${code}/answerVotes`]: null,
+    [`scores/${code}`]: null,
+    [`rooms/${code}/meta/phase`]: "lobby",
+    [`rooms/${code}/meta/totalQuestions`]: 0,
+    [`rooms/${code}/meta/startedAt`]: 0,
+    [`rooms/${code}/meta/phaseEndsAt`]: 0,
+    [`rooms/${code}/meta/countdownStartedAt`]: 0,
+    [`rooms/${code}/meta/countdownEndsAt`]: 0,
+    [`rooms/${code}/meta/reviewMode`]: "",
+    [`rooms/${code}/meta/reviewStartedAt`]: 0,
+    [`rooms/${code}/meta/finishedAt`]: 0,
+    [`rooms/${code}/meta/returnToLobbyAt`]: 0,
+    [`rooms/${code}/meta/updatedAt`]: now
+  });
+  return true;
+}
+
+export async function endCurrentActivity(code) {
+  const user = auth.currentUser;
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o criador pode encerrar a partida.");
+  if (meta.phase === "lobby") return true;
+  if (meta.phase === "closed") throw new Error("Esta sala já foi encerrada.");
+  return returnRoomToLobby(code);
 }
 
 export function listenRoomMeta(code, callback) { return onValue(ref(db, `rooms/${code}/meta`), (snap) => callback(snap.val())); }
@@ -603,4 +816,6 @@ export function listenQuestions(code, callback) { return onValue(ref(db, `rooms/
 export function listenQuestionFeedback(code, callback) { return onValue(ref(db, `rooms/${code}/questionFeedback`), (snap) => callback(snap.val() || {})); }
 export function listenProgress(code, callback) { return onValue(ref(db, `rooms/${code}/progress`), (snap) => callback(snap.val() || {})); }
 export function listenPdfResponses(code, callback) { return onValue(ref(db, `rooms/${code}/pdfResponses`), (snap) => callback(snap.val() || {})); }
+export function listenResponses(code, callback) { return onValue(ref(db, `rooms/${code}/responses`), (snap) => callback(snap.val() || {})); }
+export function listenAnswerVotes(code, callback) { return onValue(ref(db, `rooms/${code}/answerVotes`), (snap) => callback(snap.val() || {})); }
 export async function getMyPdfResponse(code, playerId) { return (await get(ref(db, `rooms/${code}/pdfResponses/${playerId}`))).val(); }
