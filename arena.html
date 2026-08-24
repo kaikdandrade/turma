@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260821-18">
+  <link rel="stylesheet" href="./css/styles.css?v=20260822-19">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -242,6 +242,14 @@
             </label>
           </div>
         </section>
+
+        <section class="settings-section settings-danger-zone">
+          <div class="settings-section-heading">
+            <strong>Encerrar sala</strong>
+            <span>Esta ação remove todos os participantes e apaga os dados desta sala.</span>
+          </div>
+          <button id="settingsCloseRoomButton" class="btn btn-danger settings-close-room-button" type="button">Fechar sala</button>
+        </section>
       </div>
 
       <div class="dialog-footer">
@@ -261,7 +269,7 @@
         <button id="cancelCloseRoomTop" class="dialog-close" type="button">Fechar</button>
       </div>
       <div class="dialog-content">
-        <p class="close-room-warning">Todos os estudantes serão removidos e os dados desta sala serão apagados do Banco de dados.</p>
+        <p class="close-room-warning">Todos os estudantes serão removidos e os dados desta sala serão apagados.</p>
       </div>
       <div class="dialog-footer">
         <button id="cancelCloseRoomButton" class="btn btn-secondary" type="button">Cancelar</button>
@@ -289,6 +297,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260821-18"></script>
+  <script type="module" src="./js/arena.js?v=20260822-19"></script>
 </body>
 </html>

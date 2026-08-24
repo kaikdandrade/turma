@@ -2687,3 +2687,93 @@ body,
   #startActivityButton { width: 100%; min-width: 0; }
   .lobby-exit-actions .btn { width: 100%; min-width: 0; }
 }
+
+
+/* v19 - convite responsivo, editor matemático e zona de encerramento */
+.invite-code-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "label action"
+    "code code"
+    "help help";
+  gap: 6px 12px;
+  padding: 16px;
+  min-width: 0;
+}
+.invite-code-card-label { grid-area: label; min-width: 0; }
+.invite-code-card strong { grid-area: code; min-width: 0; overflow-wrap: anywhere; }
+.invite-code-card small { grid-area: help; min-width: 0; }
+.invite-change-room {
+  grid-area: action;
+  position: static;
+  inset: auto;
+  align-self: start;
+  justify-self: end;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.2;
+  text-align: right;
+}
+
+.settings-danger-zone {
+  margin-top: 6px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(255, 93, 108, .22);
+}
+.settings-danger-zone .settings-section-heading strong { color: #ffd5da; }
+.settings-close-room-button { width: 100%; min-height: 48px; }
+
+.owner-question-math-editor { min-height: 92px; }
+.owner-math-hint { margin-top: -6px; }
+.math-option-edit-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+.owner-option-math {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(148, 214, 255, .18);
+  background: rgba(2, 16, 48, .5);
+  color: var(--text);
+  font-size: 1rem;
+}
+.owner-option-math:focus-within { border-color: rgba(75,218,255,.55); box-shadow: 0 0 0 4px rgba(18,172,255,.08); }
+.math-display {
+  display: inline-block;
+  width: auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  pointer-events: none;
+  --caret-color: transparent;
+}
+.question-title .question-title-math {
+  display: block;
+  width: 100%;
+  font-size: clamp(1.45rem, 2.6vw, 2.1rem);
+  line-height: 1.2;
+}
+.answer-option-math { flex: 1 1 auto; font-size: 1rem; }
+.owner-question-title,
+.feedback-question-label { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.owner-question-math-display,
+.feedback-question-math { max-width: 100%; overflow: hidden; }
+
+@media (max-width: 520px) {
+  .invite-code-card {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "action"
+      "label"
+      "code"
+      "help";
+    padding: 14px;
+    gap: 7px;
+  }
+  .invite-change-room { justify-self: end; max-width: 100%; }
+  .invite-code-card strong { font-size: 1.28rem; letter-spacing: .1em; }
+}

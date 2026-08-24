@@ -97,7 +97,8 @@ const state = {
   pdfViewer: null,
   roomClosedNotified: false,
   closingRoomLocally: false,
-  currentMathEditor: null
+  currentMathEditor: null,
+  ownerQuestionMathEditor: null
 };
 
 const homeView = $("#homeView");
@@ -343,6 +344,11 @@ function createMathAnswerEditor(container, { initialValue = "", onChange = () =>
     getValue,
     focus() { getFields()[0]?.focus(); }
   };
+}
+
+function mathDisplayHtml(value, className = "") {
+  const content = escapeHtml(String(value ?? ""));
+  return `<math-field read-only tabindex="-1" class="math-display ${className}" math-virtual-keyboard-policy="manual">${content}</math-field>`;
 }
 
 function getOrCreateGuestId() {
@@ -895,11 +901,7 @@ function renderLobby() {
         <div class="owner-actions lobby-start-actions">
           ${isOwner() ? '<button id="startActivityButton" class="btn btn-primary" type="button">Iniciar atividade</button>' : '<span class="status-chip green">Aguardando o criador</span>'}
         </div>
-        <div class="lobby-exit-actions">
-          ${isOwner()
-            ? '<button id="lobbyCloseRoomButton" class="btn btn-danger" type="button">Fechar sala</button>'
-            : '<button id="lobbyLeaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button>'}
-        </div>
+        ${isOwner() ? "" : '<div class="lobby-exit-actions"><button id="lobbyLeaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button></div>'}
       </div></div>
     </div>`;
 
@@ -909,7 +911,6 @@ function renderLobby() {
     catch (error) { toast(error.message || "Não foi possível iniciar.", "error"); setBusy(event.currentTarget, false); }
   });
   $("#lobbyLeaveRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
-  $("#lobbyCloseRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.showModal());
 }
 
 function renderLobbyContentPanel() {
@@ -970,7 +971,8 @@ function renderLobbyContentManager() {
           <button type="button" class="${state.settingsQuestionType === "discursive" ? "active" : ""}" data-owner-qtype="discursive">Discursiva</button>
         </div>
         <input id="ownerQuestionType" type="hidden" autocomplete="off" value="${state.settingsQuestionType}">
-        <label class="field-group"><span>Enunciado</span><textarea id="ownerQuestionText" maxlength="700" placeholder="Digite a questão..."></textarea></label>
+        <label class="field-group"><span>Enunciado</span><div id="ownerQuestionMathEditor" class="math-multiline-editor owner-question-math-editor" aria-label="Enunciado da questão"></div></label>
+        <p class="math-input-hint owner-math-hint">Use o teclado matemático para escrever fórmulas, frações, raízes e símbolos no enunciado.</p>
         <label id="ownerQuestionPointsField" class="field-group question-points-field" ${state.meta.scoringEnabled ? "" : "hidden"}>
           <span>Pontos desta questão</span>
           <div class="numeric-control points-control" data-lobby-numeric-control data-min="0" data-max="10000" data-step="10">
@@ -1047,6 +1049,7 @@ function bindLobbyContentManager() {
   }
 
   paintOwnerOptions();
+  state.ownerQuestionMathEditor = createMathAnswerEditor($("#ownerQuestionMathEditor"), { initialValue: "" });
   $$('[data-owner-qtype]', lobbyContentPanel).forEach((button) => button.addEventListener("click", () => {
     state.settingsQuestionType = button.dataset.ownerQtype;
     $("#ownerQuestionType").value = state.settingsQuestionType;
@@ -1057,7 +1060,7 @@ function bindLobbyContentManager() {
     if (state.settingsOptions.length < 6) { state.settingsOptions.push(""); paintOwnerOptions(); }
   });
   $("#addQuestionToBankButton")?.addEventListener("click", async (event) => {
-    const text = $("#ownerQuestionText")?.value.trim() || "";
+    const text = state.ownerQuestionMathEditor?.getValue()?.trim() || "";
     if (text.length < 5) return toast("Escreva um enunciado mais completo.", "error");
     const points = state.meta.scoringEnabled ? clampNumber($("#ownerQuestionPoints")?.value, 0, 10000, 100) : 100;
     let payload = { type: state.settingsQuestionType, text, points };
@@ -1072,6 +1075,8 @@ function bindLobbyContentManager() {
       state.settingsOptions = ["", "", "", ""];
       state.settingsCorrect = 0;
       state.settingsPoints = points;
+      state.ownerQuestionMathEditor = createMathAnswerEditor($("#ownerQuestionMathEditor"), { initialValue: "" });
+      paintOwnerOptions();
       toast("Questão adicionada.", "success");
     } catch (error) {
       toast(error.message, "error");
@@ -1123,14 +1128,14 @@ async function renderCurrentQuestion() {
   const total = Number(current.progress.total || 0);
   const timerHtml = state.meta.useAnswerTimer !== false ? '<div id="personalQuestionTimer" class="timer personalized-timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>';
   const answerHtml = q.type === "multiple"
-    ? `<div class="answer-options">${(q.options || []).map((option, i) => `<button type="button" class="answer-option" data-answer-index="${i}"><span class="answer-letter">${LETTERS[i]}</span><span>${escapeHtml(option)}</span></button>`).join("")}</div><div class="answer-footer"><button id="submitMultipleAnswer" class="btn btn-primary" type="button" disabled>Responder e continuar</button></div>`
+    ? `<div class="answer-options">${(q.options || []).map((option, i) => `<button type="button" class="answer-option" data-answer-index="${i}"><span class="answer-letter">${LETTERS[i]}</span>${mathDisplayHtml(option, "answer-option-math")}</button>`).join("")}</div><div class="answer-footer"><button id="submitMultipleAnswer" class="btn btn-primary" type="button" disabled>Responder e continuar</button></div>`
     : `<div class="math-response-wrap"><label><span>Sua resposta</span><div id="discursiveMathEditor" class="math-multiline-editor" aria-label="Resposta matemática ou textual"></div></label><p class="math-input-hint">Use Espaço normalmente. Shift + Enter cria uma nova linha.</p></div><div class="answer-footer"><button id="submitDiscursiveAnswer" class="btn btn-primary" type="button">Responder e continuar</button></div>`;
 
   gameContent.innerHTML = `
     <div class="question-wrap individualized-question">
       <div class="question-meta"><span>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}${state.meta.scoringEnabled ? ` · ${Number(q.points ?? 100)} pts` : ""}</span><span>${index} de ${total}</span></div>
       <div class="question-topline">${timerHtml}</div>
-      <h2 class="question-title">${escapeHtml(q.text)}</h2>
+      <div class="question-title">${mathDisplayHtml(q.text, "question-title-math")}</div>
       ${feedbackButtons(current.qid)}
       ${answerHtml}
     </div>`;
@@ -1358,7 +1363,7 @@ function renderPdfWaiting() {
 
 function renderFinished() {
   const players = orderedPlayers();
-  const feedbackSummary = state.meta?.activityMode === "questions" ? `<div class="feedback-summary-final"><h3>Avaliação das questões</h3>${Object.entries(state.questions).map(([qid,q],i)=>{const c=feedbackCounts(qid);return `<div class="feedback-summary-row"><span>${i+1}. ${escapeHtml(q.text)}</span><strong>${c.likes} gostei · ${c.dislikes} não gostei</strong></div>`}).join("")}</div>` : "";
+  const feedbackSummary = state.meta?.activityMode === "questions" ? `<div class="feedback-summary-final"><h3>Avaliação das questões</h3>${Object.entries(state.questions).map(([qid,q],i)=>{const c=feedbackCounts(qid);return `<div class="feedback-summary-row"><span class="feedback-question-label"><strong>${i+1}.</strong>${mathDisplayHtml(q.text, "feedback-question-math")}</span><strong>${c.likes} gostei · ${c.dislikes} não gostei</strong></div>`}).join("")}</div>` : "";
   gameContent.innerHTML = `
     <div class="center-state finished-state"><div class="center-state-inner wide-finish">
       <img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
@@ -1367,11 +1372,11 @@ function renderFinished() {
       ${state.meta?.scoringEnabled && state.meta?.activityMode === "questions" ? `<div class="ranking">${players.map((p,i)=>`<div class="rank-row"><span class="rank-pos">${i+1}º</span><span>${escapeHtml(p.nickname)}</span><span class="rank-score">${p.score} pts</span></div>`).join("")}</div>` : ""}
       ${isOwner() ? feedbackSummary : ""}
       <div class="owner-actions">${isOwner()
-        ? '<button id="finishCloseRoomButton" class="btn btn-danger" type="button">Fechar sala</button>'
+        ? '<button id="finishSettingsButton" class="btn btn-secondary" type="button">Configurações da sala</button>'
         : '<button id="leaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button>'}</div>
     </div></div>`;
   $("#leaveRoomButton")?.addEventListener("click", () => showHome({ leave: true }));
-  $("#finishCloseRoomButton")?.addEventListener("click", () => $("#closeRoomDialog")?.showModal());
+  $("#finishSettingsButton")?.addEventListener("click", () => { paintSettingsFromState(); settingsDialog.showModal(); });
 }
 
 function setupNumericControls() {
@@ -1405,7 +1410,7 @@ function paintSettingsFromState() {
   $("#usePdfTimer").checked = state.meta.usePdfTimer !== false;
   $("#pdfAnswerMinutes").value = String(Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800)/60)));
   const editable = state.meta.phase === "lobby";
-  $$('input, textarea, button', settingsDialog).forEach((el) => { if (!["closeSettingsButton", "cancelSettingsButton"].includes(el.id)) el.disabled = !editable; });
+  $$('input, textarea, button', settingsDialog).forEach((el) => { if (!["closeSettingsButton", "cancelSettingsButton", "settingsCloseRoomButton"].includes(el.id)) el.disabled = !editable; });
   $("#saveSettingsButton").hidden = !editable;
   if (editable) syncSettingsPanels();
 }
@@ -1437,9 +1442,13 @@ function syncSettingsPanels() {
 function paintOwnerOptions() {
   const list = $("#ownerOptionsList");
   if (!list) return;
-  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><input class="option-text owner-option-text" autocomplete="off" data-owner-option="${i}" maxlength="180" value="${escapeHtml(value)}" placeholder="Alternativa ${LETTERS[i]}"><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
+  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row math-option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><math-field class="owner-option-math" data-owner-option="${i}" math-virtual-keyboard-policy="auto" smart-mode aria-label="Alternativa ${LETTERS[i]}">${escapeHtml(value)}</math-field><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
   $$('[name="ownerCorrectOption"]', list).forEach((radio) => radio.addEventListener("change", () => { state.settingsCorrect = Number(radio.value); }));
-  $$('[data-owner-option]', list).forEach((input) => input.addEventListener("input", () => { state.settingsOptions[Number(input.dataset.ownerOption)] = input.value; }));
+  $$('[data-owner-option]', list).forEach((input) => {
+    try { input.smartMode = true; } catch {}
+    input.value = state.settingsOptions[Number(input.dataset.ownerOption)] || "";
+    input.addEventListener("input", () => { state.settingsOptions[Number(input.dataset.ownerOption)] = String(input.value || ""); });
+  });
   $$('[data-owner-remove]', list).forEach((button) => button.addEventListener("click", () => {
     const i = Number(button.dataset.ownerRemove);
     state.settingsOptions.splice(i,1);
@@ -1454,7 +1463,7 @@ function renderOwnerQuestionBank() {
   $("#questionBankCount").textContent = `${entries.length} ${entries.length === 1 ? "questão" : "questões"}`;
   bank.innerHTML = entries.map(([qid,q], i) => {
     const c = feedbackCounts(qid);
-    return `<article class="owner-question-card"><div class="owner-question-main"><div class="owner-question-tags"><span class="mini-badge">${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span>${state.meta?.scoringEnabled ? `<span class="mini-badge question-points-badge">${Number(q.points ?? 100)} pts</span>` : ""}</div><strong>${i+1}. ${escapeHtml(q.text)}</strong><div class="owner-question-feedback"><span>${c.likes} gostei</span><span>${c.dislikes} não gostei</span><small>A avaliação não remove a questão automaticamente.</small></div></div>${state.meta?.phase === "lobby" ? `<button class="btn btn-danger btn-small" data-remove-question="${qid}" type="button">Remover</button>` : ""}</article>`;
+    return `<article class="owner-question-card"><div class="owner-question-main"><div class="owner-question-tags"><span class="mini-badge">${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span>${state.meta?.scoringEnabled ? `<span class="mini-badge question-points-badge">${Number(q.points ?? 100)} pts</span>` : ""}</div><div class="owner-question-title"><strong>${i+1}.</strong>${mathDisplayHtml(q.text, "owner-question-math-display")}</div><div class="owner-question-feedback"><span>${c.likes} gostei</span><span>${c.dislikes} não gostei</span><small>A avaliação não remove a questão automaticamente.</small></div></div>${state.meta?.phase === "lobby" ? `<button class="btn btn-danger btn-small" data-remove-question="${qid}" type="button">Remover</button>` : ""}</article>`;
   }).join("") || '<div class="empty-note">Nenhuma questão cadastrada ainda.</div>';
   $$('[data-remove-question]', bank).forEach((button) => button.addEventListener("click", async () => {
     try { await ownerRemoveQuestion(state.roomCode, button.dataset.removeQuestion); }
@@ -1466,6 +1475,10 @@ function bindSettings() {
   $("#openSettingsButton").addEventListener("click", () => { paintSettingsFromState(); settingsDialog.showModal(); });
   $("#closeSettingsButton").addEventListener("click", () => settingsDialog.close());
   $("#cancelSettingsButton").addEventListener("click", () => settingsDialog.close());
+  $("#settingsCloseRoomButton")?.addEventListener("click", () => {
+    settingsDialog.close();
+    $("#closeRoomDialog")?.showModal();
+  });
   $$('input[name="activityMode"]').forEach((radio) => radio.addEventListener("change", syncSettingsPanels));
   $("#useAnswerTimer").addEventListener("change", syncSettingsPanels);
   $("#usePdfTimer").addEventListener("change", syncSettingsPanels);

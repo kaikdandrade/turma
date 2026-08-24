@@ -81,12 +81,26 @@ export class QlashVoiceChat {
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
+          echoCancellation: { ideal: true },
+          noiseSuppression: { ideal: true },
+          autoGainControl: { ideal: true },
+          channelCount: { ideal: 1 },
+          sampleRate: { ideal: 48000 }
         },
         video: false
       });
+
+      for (const track of stream.getAudioTracks()) {
+        try { track.contentHint = "speech"; } catch {}
+        try {
+          const supported = navigator.mediaDevices.getSupportedConstraints?.() || {};
+          const constraints = {};
+          if (supported.echoCancellation) constraints.echoCancellation = true;
+          if (supported.noiseSuppression) constraints.noiseSuppression = true;
+          if (supported.autoGainControl) constraints.autoGainControl = true;
+          if (Object.keys(constraints).length) await track.applyConstraints(constraints);
+        } catch {}
+      }
     } catch (error) {
       throw new Error(humanMicError(error));
     }
