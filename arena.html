@@ -12,7 +12,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
-  <link rel="stylesheet" href="./css/styles.css?v=20260819-8">
+  <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
+  <link rel="stylesheet" href="./css/styles.css?v=20260821-9">
 </head>
 <body class="arena-body">
   <div class="bg-orb bg-orb-one"></div>
@@ -126,12 +127,12 @@
     </section>
   </main>
 
-  <dialog id="settingsDialog" class="settings-dialog">
+  <dialog id="settingsDialog" class="settings-dialog settings-dialog-wide">
     <form method="dialog" class="dialog-shell" id="settingsForm">
       <div class="dialog-header">
         <div>
-          <span class="kicker">LOBBY</span>
-          <h2>Configurações da sala</h2>
+          <span class="kicker">CONFIGURAÇÃO</span>
+          <h2>Conteúdo da atividade</h2>
         </div>
         <button id="closeSettingsButton" class="dialog-close" value="cancel" aria-label="Fechar configurações" type="button">Fechar</button>
       </div>
@@ -145,108 +146,122 @@
         <section class="settings-section">
           <div class="settings-section-heading">
             <strong>Formato da atividade</strong>
+            <span>Somente o criador da sala configura o conteúdo.</span>
           </div>
           <div class="activity-mode-grid">
-            <label class="mode-card" for="activityModeCollaborative">
-              <input id="activityModeCollaborative" name="activityMode" type="radio" value="collaborative">
-              <div><strong>Questões criadas na sala</strong><span>Os jogadores escrevem as perguntas antes da gincana.</span></div>
+            <label class="mode-card" for="activityModeQuestions">
+              <input id="activityModeQuestions" name="activityMode" type="radio" value="questions">
+              <div><strong>Banco de questões</strong><span>Cadastre as questões que todos deverão responder.</span></div>
             </label>
             <label class="mode-card" for="activityModePdf">
               <input id="activityModePdf" name="activityMode" type="radio" value="pdf">
-              <div><strong>Atividade em PDF</strong><span>O dono envia um PDF e todos respondem a mesma atividade.</span></div>
+              <div><strong>Atividade em PDF</strong><span>Anexe um PDF e defina quantas respostas serão preenchidas.</span></div>
             </label>
           </div>
         </section>
 
-        <div id="collaborativeSettings" class="settings-mode-panel">
-          <div class="timer-setting-row">
-            <label class="switch-card compact-switch" for="useCreationTimer">
-              <div><strong>Cronômetro de criação</strong><span>Limitar o tempo para escrever questões.</span></div>
-              <input id="useCreationTimer" type="checkbox">
-            </label>
-            <label class="field-group timer-value-field">
-              <span>Tempo</span>
-              <div class="numeric-control" data-numeric-control data-min="15" data-max="300" data-step="5">
-                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo de criação">-</button>
-                <div class="numeric-input-shell">
-                  <input id="settingsCreationSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required>
-                  <span>s</span>
-                </div>
-                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo de criação">+</button>
-              </div>
-            </label>
+        <section class="settings-section">
+          <div class="settings-section-heading">
+            <strong>Ritmo da atividade</strong>
           </div>
-
-          <div class="timer-setting-row">
-            <label class="switch-card compact-switch" for="useAnswerTimer">
-              <div><strong>Cronômetro de resposta</strong><span>Limitar o tempo de cada questão.</span></div>
+          <div class="settings-options settings-options-two">
+            <label class="switch-card" for="useAnswerTimer">
+              <div><strong>Tempo por questão</strong><span>Quando ativo, cada questão recebe um limite individual.</span></div>
               <input id="useAnswerTimer" type="checkbox">
             </label>
-            <label class="field-group timer-value-field">
-              <span>Tempo</span>
-              <div class="numeric-control" data-numeric-control data-min="5" data-max="180" data-step="5">
-                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo de resposta">-</button>
-                <div class="numeric-input-shell">
-                  <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required>
-                  <span>s</span>
-                </div>
-                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo de resposta">+</button>
-              </div>
-            </label>
-          </div>
-
-          <div class="settings-options">
-            <label class="switch-card" for="allowMultiple">
-              <div><strong>Múltipla escolha</strong><span>Permitir questões com alternativas.</span></div>
-              <input id="allowMultiple" type="checkbox">
-            </label>
-            <label class="switch-card" for="allowDiscursive">
-              <div><strong>Discursiva</strong><span>Permitir respostas abertas e votação.</span></div>
-              <input id="allowDiscursive" type="checkbox">
-            </label>
             <label class="switch-card" for="scoringEnabled">
-              <div><strong>Pontuação</strong><span>Somar pontos por respostas válidas.</span></div>
+              <div><strong>Pontuação</strong><span>Somar pontos ao final da atividade.</span></div>
               <input id="scoringEnabled" type="checkbox">
             </label>
           </div>
+          <label id="answerTimerValueField" class="field-group timer-value-field compact-number-field">
+            <span>Tempo por questão</span>
+            <div class="numeric-control" data-numeric-control data-min="5" data-max="600" data-step="5">
+              <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
+              <div class="numeric-input-shell">
+                <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" required>
+                <span>s</span>
+              </div>
+              <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
+            </div>
+          </label>
+        </section>
+
+        <div id="questionBankSettings" class="settings-mode-panel">
+          <section class="settings-section question-builder-section">
+            <div class="settings-section-heading">
+              <strong>Adicionar questão</strong>
+              <span>As questões só podem ser cadastradas pelo criador da sala.</span>
+            </div>
+            <div class="question-builder panel-inset">
+              <div class="type-switch question-type-switch">
+                <button type="button" class="active" data-owner-qtype="multiple">Múltipla escolha</button>
+                <button type="button" data-owner-qtype="discursive">Discursiva</button>
+              </div>
+              <input id="ownerQuestionType" type="hidden" value="multiple">
+              <label class="field-group"><span>Enunciado</span><textarea id="ownerQuestionText" maxlength="700" placeholder="Digite a questão..."></textarea></label>
+              <div id="ownerMultipleFields">
+                <div id="ownerOptionsList" class="options-list"></div>
+                <button id="ownerAddOptionButton" class="btn btn-secondary btn-small" type="button">Adicionar alternativa</button>
+                <p class="helper">Marque a alternativa correta.</p>
+              </div>
+              <button id="addQuestionToBankButton" class="btn btn-primary" type="button">Adicionar ao banco</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <div class="settings-section-heading bank-heading-row">
+              <div><strong>Banco de questões</strong><span id="questionBankCount">0 questões</span></div>
+            </div>
+            <div id="ownerQuestionBank" class="owner-question-bank"></div>
+          </section>
         </div>
 
         <div id="pdfSettings" class="settings-mode-panel" hidden>
-          <label class="field-group">
-            <span>Arquivo PDF</span>
-            <input id="pdfFileInput" type="file" accept="application/pdf,.pdf">
-          </label>
-          <div id="currentPdfInfo" class="file-status">Nenhum PDF anexado.</div>
+          <section class="settings-section">
+            <div class="settings-section-heading"><strong>Arquivo PDF</strong></div>
+            <label class="field-group">
+              <span>Selecionar PDF</span>
+              <input id="pdfFileInput" type="file" accept="application/pdf,.pdf">
+            </label>
+            <div id="currentPdfInfo" class="file-status">Nenhum PDF anexado.</div>
+          </section>
 
-          <div class="form-grid two">
-            <label class="field-group">
-              <span>Quantidade total de respostas</span>
-              <div class="numeric-control" data-numeric-control data-min="1" data-max="100" data-step="1">
-                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir quantidade de respostas">-</button>
-                <div class="numeric-input-shell no-suffix">
-                  <input id="pdfQuestionCount" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="7" required>
+          <section class="settings-section">
+            <div class="form-grid two">
+              <label class="field-group">
+                <span>Quantidade de respostas</span>
+                <div class="numeric-control" data-numeric-control data-min="1" data-max="100" data-step="1">
+                  <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir quantidade">-</button>
+                  <div class="numeric-input-shell no-suffix">
+                    <input id="pdfQuestionCount" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="7" required>
+                  </div>
+                  <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar quantidade">+</button>
                 </div>
-                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar quantidade de respostas">+</button>
-              </div>
-            </label>
-            <label class="field-group">
-              <span>Tempo para responder</span>
-              <div class="numeric-control" data-numeric-control data-min="1" data-max="180" data-step="5">
-                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo da atividade">-</button>
-                <div class="numeric-input-shell">
-                  <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="30" required>
-                  <span>min</span>
+              </label>
+              <label id="pdfTimerValueField" class="field-group">
+                <span>Tempo total do PDF</span>
+                <div class="numeric-control" data-numeric-control data-min="1" data-max="180" data-step="5">
+                  <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
+                  <div class="numeric-input-shell">
+                    <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="30" required>
+                    <span>min</span>
+                  </div>
+                  <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
                 </div>
-                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo da atividade">+</button>
-              </div>
+              </label>
+            </div>
+            <label class="switch-card" for="usePdfTimer">
+              <div><strong>Limitar tempo do PDF</strong><span>Desative para deixar a atividade aberta até todos terminarem.</span></div>
+              <input id="usePdfTimer" type="checkbox">
             </label>
-          </div>
+          </section>
         </div>
       </div>
 
       <div class="dialog-footer">
         <button id="cancelSettingsButton" class="btn btn-secondary" type="button">Cancelar</button>
-        <button class="btn btn-primary" type="submit">Salvar configurações</button>
+        <button id="saveSettingsButton" class="btn btn-primary" type="submit">Salvar configurações</button>
       </div>
     </form>
   </dialog>
@@ -260,6 +275,6 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260819-8"></script>
+  <script type="module" src="./js/arena.js?v=20260821-9"></script>
 </body>
 </html>
