@@ -1,83 +1,101 @@
-# Qlash
+# Qlashh — versão 9
 
-Gincana de estudos multiplayer feita em HTML, CSS e JavaScript com Firebase Authentication, Realtime Database e Cloud Storage.
+Gincana de estudos multiplayer em HTML, CSS e JavaScript com Firebase Authentication, Realtime Database e Storage.
 
-## Arquivos principais
+## Mudança principal da v9
 
-- `index.html`: apresentação do Qlash.
-- `arena.html`: entrada, criação de sala, lobby e partida.
-- `js/firebase-config.js`: configuração pública do projeto Firebase.
-- `database.rules.json`: regras do Realtime Database.
-- `storage.rules`: regras para os PDFs das atividades.
+A criação de conteúdo deixou de ser uma fase coletiva. Agora **somente o criador da sala configura a atividade**.
 
-## Fluxo de acesso
+### Banco de questões
 
-- Para entrar em uma sala, basta código + apelido.
-- Login com Google é opcional para participantes.
-- Somente usuário autenticado com Google pode criar uma sala.
-- A sala suporta até 10 jogadores.
+Nas configurações, o criador pode:
 
-## Configurações da sala
+- cadastrar questões de múltipla escolha;
+- cadastrar questões discursivas;
+- definir a alternativa correta das questões objetivas;
+- remover questões antes de iniciar;
+- escolher se existe tempo por questão;
+- escolher se a atividade utiliza pontuação.
 
-No lobby, o dono pode escolher entre dois formatos:
+Os participantes não podem cadastrar ou excluir questões.
 
-### Questões criadas na sala
+Durante a atividade eles podem marcar **Gostei** ou **Não gostei** em cada questão. Esse feedback é apenas informativo. Uma questão com mais avaliações negativas **não é removida automaticamente**. O criador continua decidindo o que permanece no banco.
 
-- múltipla escolha;
-- discursiva;
-- cronômetro de criação opcional;
-- cronômetro por questão opcional;
-- pontuação opcional.
+## Distribuição individual e aleatória
 
-### Atividade em PDF
+Ao iniciar um banco de questões:
 
-- o dono anexa um arquivo PDF;
-- informa quantos campos de resposta serão necessários, contando subquestões;
-- define o tempo total da atividade em minutos;
-- ao iniciar, todos recebem o mesmo PDF e a quantidade exata de campos configurada;
-- ao encerrar, as respostas ficam organizadas por questão para discussão.
+- cada jogador recebe uma ordem própria das questões;
+- as ordens são deslocadas para reduzir a chance de duas pessoas começarem pela mesma questão;
+- cada pessoa avança individualmente depois de responder;
+- se houver tempo, uma questão não respondida avança automaticamente quando o prazo termina;
+- sem tempo, o jogador pode permanecer na questão até responder;
+- cada participante precisa passar por todo o banco;
+- a atividade só termina quando todos os jogadores ativos concluírem todas as questões.
 
-O projeto limita o PDF a 15 MB.
+## Atividade em PDF
+
+O criador também pode escolher o modo PDF:
+
+- anexar um PDF nas configurações;
+- informar quantas respostas a atividade possui;
+- ativar ou desativar limite total de tempo;
+- definir o tempo total quando o limite estiver ativo.
+
+Cada participante vê o PDF e recebe exatamente a quantidade configurada de campos de resposta.
+
+## Editor matemático
+
+Respostas discursivas e respostas do PDF usam **MathLive** com `<math-field>`.
+
+Isso permite escrever expressões como:
+
+- raízes;
+- frações;
+- potências;
+- pi;
+- mais ou menos;
+- integrais;
+- somatórios;
+- expressões LaTeX completas.
+
+O projeto carrega MathLive via CDN e inclui uma barra rápida para os símbolos mais comuns.
 
 ## Firebase
 
-A configuração pública fornecida já foi colocada em `js/firebase-config.js`.
+O `js/firebase-config.js` já contém os dados públicos fornecidos para o projeto `qlashh`.
 
-Para o projeto funcionar, verifique no Firebase Console:
+Para publicar as alterações desta versão, atualize também:
 
-1. Authentication: Google habilitado.
-2. Realtime Database: criado e com as regras de `database.rules.json` publicadas.
-3. Storage: criado e com as regras de `storage.rules` publicadas.
-4. Authorized domains: domínio do site autorizado para Google Sign-In.
+- `database.rules.json`;
+- `storage.rules`.
 
-O `databaseURL` não foi informado. Se sua instância do Realtime Database usar uma URL regional e o SDK não conseguir detectá-la automaticamente, adicione a URL exata ao `firebaseConfig`.
-
-## Deploy
-
-Com a Firebase CLI configurada:
+### Deploy pela Firebase CLI
 
 ```bash
 firebase deploy --only hosting,database,storage
 ```
 
-## Observação sobre Cloud Storage
+## Estrutura
 
-O modo de PDF usa Cloud Storage for Firebase. Em 2026, o Firebase exige que projetos com Cloud Storage estejam no plano Blaze, embora ainda exista cota sem cobrança dependendo da região e do uso.
+```text
+Qlashh/
+├── index.html
+├── arena.html
+├── database.rules.json
+├── storage.rules
+├── firebase.json
+├── assets/
+├── css/
+│   └── styles.css
+└── js/
+    ├── arena.js
+    ├── firebase-config.js
+    ├── firebase-service.js
+    ├── room-service.js
+    └── utils.js
+```
 
-## Revisão v7 — controles de formulário
+## Observação de arquitetura
 
-- Radios do modal de configurações receberam estilo próprio da interface Qlashh.
-- Checkboxes agora funcionam como switches personalizados.
-- Campos numéricos das configurações não usam mais `input type="number"` nem os spinners nativos do navegador.
-- Tempos e quantidade de respostas usam campos `text` com `inputmode="numeric"`, filtragem por JavaScript e botões de diminuir/aumentar.
-- O código da sala continua oculto por padrão.
-- O botão de visualização usa somente o ícone de olho: o código aparece apenas enquanto o botão está pressionado e volta a ser ocultado ao soltar ou sair do botão.
-
-
-## Ciclo de vida das salas
-
-- A lista de jogadores representa somente conexões ativas.
-- Quando um navegador desconecta, o registro ativo daquele jogador é removido com `onDisconnect().remove()`.
-- Ao usar os botões de saída do Qlashh, o jogador é removido imediatamente.
-- Quando uma sala fica sem participantes, seus dados do Realtime Database, pontuação e chaves de respostas são removidos.
-- Como não existe backend próprio, a Arena também executa uma limpeza oportunista de salas vazias conhecidas sempre que é aberta.
+O projeto continua sem backend próprio ou Cloud Functions. O criador autenticado atua como orquestrador de início, encerramento e cálculo final de pontuação. Convidados usam identificadores locais para participar da sala.
