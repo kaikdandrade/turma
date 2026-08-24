@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Study Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Study Arena - início">
+      <span class="brand-mark">SA</span>
+      <span>
+        <strong>Study Arena</strong>
+        <small>gincanas de estudo em tempo real</small>
+      </span>
+    </a>
+
+    <div id="authArea" class="auth-area"></div>
+  </header>
+
+  <main id="app" class="app-shell" aria-live="polite">
+    <section id="homeView" class="view active">
+      <div class="hero-grid">
+        <article class="hero-copy">
+          <span class="eyebrow">ESTUDE • CRIE • COMPITA</span>
+          <h1>Transforme a revisão em uma gincana multiplayer.</h1>
+          <p>
+            Crie uma sala, chame até 10 pessoas, escrevam questões contra o relógio
+            e disputem uma sequência de perguntas de múltipla escolha e discursivas.
+          </p>
+          <div class="feature-row">
+            <span>⚡ Tempo real</span>
+            <span>🧠 Questões colaborativas</span>
+            <span>🗳️ Votação discursiva</span>
+          </div>
+        </article>
+
+        <section class="home-panel card">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-home-tab="join" type="button">Entrar em sala</button>
+            <button class="tab" data-home-tab="create" type="button">Criar sala</button>
+          </div>
+
+          <div id="joinPanel" class="tab-panel active">
+            <div class="section-heading">
+              <div>
+                <span class="kicker">ENTRAR</span>
+                <h2>Participar de uma gincana</h2>
+              </div>
+              <span class="pill">Google opcional</span>
+            </div>
+
+            <form id="joinForm" class="form-stack">
+              <label>
+                <span>Código da sala</span>
+                <input id="joinCode" name="code" maxlength="6" autocomplete="off" placeholder="EX.: A7K9Q2" required>
+              </label>
+              <label>
+                <span>Seu apelido</span>
+                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname"
+                  placeholder="Como você quer aparecer?" required>
+              </label>
+
+              <button class="btn btn-primary btn-block" type="submit">Entrar na sala</button>
+              <p id="joinIdentityHint" class="helper"></p>
+            </form>
+          </div>
+
+          <div id="createPanel" class="tab-panel">
+            <div class="section-heading">
+              <div>
+                <span class="kicker">CRIAR</span>
+                <h2>Configurar uma nova sala</h2>
+              </div>
+              <span class="pill pill-google">Google obrigatório</span>
+            </div>
+
+            <form id="createForm" class="form-stack">
+              <label>
+                <span>Seu apelido na sala</span>
+                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="nickname"
+                  placeholder="Ex.: Kaik" required>
+              </label>
+
+              <div class="form-grid two">
+                <label>
+                  <span>Máximo de jogadores</span>
+                  <input id="maxPlayers" name="maxPlayers" type="number" min="2" max="10" value="10" required>
+                </label>
+                <label>
+                  <span>Tempo para criar questões</span>
+                  <div class="input-suffix">
+                    <input id="creationSeconds" name="creationSeconds" type="number" min="15" max="300" step="5"
+                      value="60" required>
+                    <span>s</span>
+                  </div>
+                </label>
+              </div>
+
+              <label>
+                <span>Tempo para responder cada questão</span>
+                <div class="input-suffix">
+                  <input id="answerSeconds" name="answerSeconds" type="number" min="5" max="180" step="5" value="30"
+                    required>
+                  <span>s</span>
+                </div>
+              </label>
+
+              <button id="createRoomButton" class="btn btn-primary btn-block" type="submit">Criar sala</button>
+              <p id="createIdentityHint" class="helper"></p>
+            </form>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="roomView" class="view">
+      <div class="room-layout">
+        <aside class="room-sidebar card">
+          <div class="room-code-box">
+            <span>SALA</span>
+            <strong id="roomCodeLabel">------</strong>
+            <button id="copyInviteButton" class="btn btn-ghost btn-small" type="button">Copiar convite</button>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-title">
+              <span>Jogadores</span>
+              <strong id="playerCountLabel">0/0</strong>
+            </div>
+            <div id="playerList" class="player-list"></div>
+          </div>
+
+          <div class="sidebar-block">
+            <div class="sidebar-title"><span>Placar</span></div>
+            <div id="scoreList" class="score-list"></div>
+          </div>
+        </aside>
+
+        <section class="game-card card">
+          <div id="phaseHeader" class="phase-header"></div>
+          <div id="gameContent" class="game-content"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
+
+  <template id="spinnerTemplate">
+    <div class="spinner-wrap">
+      <div class="spinner"></div>
+      <span>Carregando...</span>
+    </div>
+  </template>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+
+</html>

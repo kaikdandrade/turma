@@ -1,0 +1,345 @@
+import {
+  auth,
+  db,
+  ref,
+  get,
+  set,
+  update,
+  onValue,
+  onDisconnect,
+  push,
+  serverTimestamp,
+  runTransaction,
+  isGoogleUser
+} from "./firebase-service.js";
+import { randomRoomCode, shuffle } from "./utils.js";
+
+let presenceUnsubscribe = null;
+
+export async function getServerNow() {
+  try {
+    const snap = await get(ref(db, ".info/serverTimeOffset"));
+    return Date.now() + (snap.val() || 0);
+  } catch {
+    return Date.now();
+  }
+}
+
+export async function createRoom({ nickname, maxPlayers, creationSeconds, answerSeconds }) {
+  const user = auth.currentUser;
+  if (!isGoogleUser(user)) throw new Error("Faça login com Google para criar uma sala.");
+
+  let code;
+  let attempts = 0;
+  while (attempts < 8) {
+    code = randomRoomCode();
+    const exists = await get(ref(db, `rooms/${code}/meta`));
+    if (!exists.exists()) break;
+    attempts++;
+  }
+  if (!code || attempts >= 8) throw new Error("Não foi possível gerar um código de sala. Tente novamente.");
+
+  const now = await getServerNow();
+  const meta = {
+    ownerUid: user.uid,
+    ownerNickname: nickname,
+    phase: "lobby",
+    maxPlayers,
+    creationSeconds,
+    answerSeconds,
+    currentQuestionId: "",
+    currentIndex: -1,
+    phaseEndsAt: 0,
+    createdAt: now,
+    updatedAt: now
+  };
+
+  await set(ref(db, `rooms/${code}/meta`), meta);
+  await joinPlayer(code, nickname);
+  return code;
+}
+
+export async function roomExists(code) {
+  const snap = await get(ref(db, `rooms/${code}/meta`));
+  return snap.exists() ? snap.val() : null;
+}
+
+export async function joinPlayer(code, nickname) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sessão de usuário indisponível.");
+
+  const metaSnap = await get(ref(db, `rooms/${code}/meta`));
+  if (!metaSnap.exists()) throw new Error("Sala não encontrada.");
+  const meta = metaSnap.val();
+
+  const myRef = ref(db, `rooms/${code}/players/${user.uid}`);
+  const mySnap = await get(myRef);
+  const playersSnap = await get(ref(db, `rooms/${code}/players`));
+  const players = playersSnap.val() || {};
+  const onlineCount = Object.values(players).filter((p) => p?.online).length;
+
+  if (!mySnap.exists()) {
+    if (meta.phase !== "lobby") throw new Error("A partida já começou. Novos jogadores não podem entrar agora.");
+    if (onlineCount >= Number(meta.maxPlayers || 10)) throw new Error("A sala está cheia.");
+  }
+
+  await set(myRef, {
+    nickname,
+    online: true,
+    joinedAt: mySnap.exists() ? (mySnap.val().joinedAt || serverTimestamp()) : serverTimestamp(),
+    google: isGoogleUser(user)
+  });
+
+  localStorage.setItem(`studyArena:nickname:${code}:${user.uid}`, nickname);
+  await setupPresence(code, user.uid);
+  return meta;
+}
+
+export async function setupPresence(code, uid) {
+  if (presenceUnsubscribe) presenceUnsubscribe();
+  const connectedRef = ref(db, ".info/connected");
+  const playerOnlineRef = ref(db, `rooms/${code}/players/${uid}/online`);
+
+  presenceUnsubscribe = onValue(connectedRef, async (snap) => {
+    if (snap.val() !== true) return;
+    try {
+      await onDisconnect(playerOnlineRef).set(false);
+      await set(playerOnlineRef, true);
+    } catch (error) {
+      console.warn("Presence error", error);
+    }
+  });
+}
+
+export function clearPresenceListener() {
+  if (presenceUnsubscribe) presenceUnsubscribe();
+  presenceUnsubscribe = null;
+}
+
+export async function submitQuestion(code, payload) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Você não está autenticado.");
+
+  const qRef = push(ref(db, `rooms/${code}/questions`));
+  const questionId = qRef.key;
+  const now = await getServerNow();
+
+  const publicQuestion = {
+    authorUid: user.uid,
+    authorNickname: payload.authorNickname,
+    type: payload.type,
+    text: payload.text,
+    createdAt: now
+  };
+
+  if (payload.type === "multiple") {
+    publicQuestion.options = payload.options;
+  }
+
+  const writes = {};
+  writes[`rooms/${code}/questions/${questionId}`] = publicQuestion;
+  if (payload.type === "multiple") {
+    writes[`roomSecrets/${code}/keys/${questionId}`] = {
+      authorUid: user.uid,
+      correctIndex: payload.correctIndex
+    };
+  }
+
+  await update(ref(db), writes);
+  return questionId;
+}
+
+export async function startCreationPhase(code) {
+  const now = await getServerNow();
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta) throw new Error("Sala não encontrada.");
+
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "creating",
+    phaseEndsAt: now + Number(meta.creationSeconds) * 1000,
+    currentIndex: -1,
+    currentQuestionId: "",
+    updatedAt: now
+  });
+}
+
+export async function finalizeCreationPhase(code) {
+  const [metaSnap, questionsSnap, playersSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/questions`)),
+    get(ref(db, `rooms/${code}/players`))
+  ]);
+  const meta = metaSnap.val();
+  const questions = questionsSnap.val() || {};
+  const ids = Object.keys(questions);
+
+  if (!ids.length) {
+    await update(ref(db, `rooms/${code}/meta`), { phase: "lobby", phaseEndsAt: 0 });
+    throw new Error("Ninguém criou questões. A sala voltou ao lobby.");
+  }
+
+  const order = shuffle(ids);
+  const scoreReset = {};
+  Object.keys(playersSnap.val() || {}).forEach((uid) => { scoreReset[uid] = 0; });
+  await set(ref(db, `scores/${code}`), scoreReset);
+  await set(ref(db, `rooms/${code}/questionOrder`), order);
+
+  const now = await getServerNow();
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "answering",
+    currentIndex: 0,
+    currentQuestionId: order[0],
+    phaseEndsAt: now + Number(meta.answerSeconds) * 1000,
+    updatedAt: now
+  });
+}
+
+export async function submitAnswer(code, questionId, value) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sessão indisponível.");
+  await set(ref(db, `rooms/${code}/responses/${questionId}/${user.uid}`), {
+    value,
+    submittedAt: serverTimestamp()
+  });
+}
+
+export async function finishAnswerPhase(code) {
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!meta?.currentQuestionId) return;
+  const qid = meta.currentQuestionId;
+  const question = (await get(ref(db, `rooms/${code}/questions/${qid}`))).val();
+  if (!question) return;
+
+  if (question.type === "discursive") {
+    await update(ref(db, `rooms/${code}/meta`), {
+      phase: "voting",
+      phaseEndsAt: 0,
+      updatedAt: await getServerNow()
+    });
+    return;
+  }
+
+  const [responsesSnap, keySnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/responses/${qid}`)),
+    get(ref(db, `roomSecrets/${code}/keys/${qid}`))
+  ]);
+  const responses = responsesSnap.val() || {};
+  const correctIndex = Number(keySnap.val()?.correctIndex);
+
+  for (const [uid, response] of Object.entries(responses)) {
+    if (Number(response.value) === correctIndex) {
+      await runTransaction(ref(db, `scores/${code}/${uid}`), (score) => Number(score || 0) + 100);
+    }
+  }
+
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "result",
+    phaseEndsAt: 0,
+    updatedAt: await getServerNow()
+  });
+}
+
+export async function toggleVote(code, questionId, targetUid, active) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sessão indisponível.");
+  const voteRef = ref(db, `rooms/${code}/votes/${questionId}/${targetUid}/${user.uid}`);
+  if (active) await set(voteRef, true);
+  else await set(voteRef, null);
+}
+
+export async function finishVoting(code) {
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  const qid = meta?.currentQuestionId;
+  if (!qid) return;
+
+  const [responsesSnap, votesSnap, playersSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/responses/${qid}`)),
+    get(ref(db, `rooms/${code}/votes/${qid}`)),
+    get(ref(db, `rooms/${code}/players`))
+  ]);
+
+  const responses = responsesSnap.val() || {};
+  const votes = votesSnap.val() || {};
+  const players = playersSnap.val() || {};
+  const onlineCount = Object.values(players).filter((p) => p?.online).length;
+  const threshold = Math.max(1, Math.ceil(onlineCount / 2));
+
+  for (const uid of Object.keys(responses)) {
+    const voteCount = Object.values(votes[uid] || {}).filter(Boolean).length;
+    if (voteCount < threshold) {
+      await runTransaction(ref(db, `scores/${code}/${uid}`), (score) => Number(score || 0) + 100);
+    }
+  }
+
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "result",
+    phaseEndsAt: 0,
+    updatedAt: await getServerNow()
+  });
+}
+
+export async function goToNextQuestion(code) {
+  const [metaSnap, orderSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/questionOrder`))
+  ]);
+  const meta = metaSnap.val();
+  const orderValue = orderSnap.val() || [];
+  const order = Array.isArray(orderValue) ? orderValue : Object.keys(orderValue).sort((a,b) => Number(a) - Number(b)).map((k) => orderValue[k]);
+  const nextIndex = Number(meta.currentIndex) + 1;
+  const now = await getServerNow();
+
+  if (nextIndex >= order.length) {
+    await update(ref(db, `rooms/${code}/meta`), {
+      phase: "finished",
+      currentQuestionId: "",
+      currentIndex: nextIndex,
+      phaseEndsAt: 0,
+      updatedAt: now
+    });
+    return;
+  }
+
+  await update(ref(db, `rooms/${code}/meta`), {
+    phase: "answering",
+    currentIndex: nextIndex,
+    currentQuestionId: order[nextIndex],
+    phaseEndsAt: now + Number(meta.answerSeconds) * 1000,
+    updatedAt: now
+  });
+}
+
+export function listenRoomMeta(code, callback) {
+  return onValue(ref(db, `rooms/${code}/meta`), (snap) => callback(snap.val()));
+}
+export function listenPlayers(code, callback) {
+  return onValue(ref(db, `rooms/${code}/players`), (snap) => callback(snap.val() || {}));
+}
+export function listenScores(code, callback) {
+  return onValue(ref(db, `scores/${code}`), (snap) => callback(snap.val() || {}));
+}
+export function listenQuestions(code, callback) {
+  return onValue(ref(db, `rooms/${code}/questions`), (snap) => callback(snap.val() || {}));
+}
+export function listenVotes(code, questionId, callback) {
+  return onValue(ref(db, `rooms/${code}/votes/${questionId}`), (snap) => callback(snap.val() || {}));
+}
+export function listenResponses(code, questionId, callback) {
+  return onValue(ref(db, `rooms/${code}/responses/${questionId}`), (snap) => callback(snap.val() || {}));
+}
+
+export async function getQuestion(code, qid) {
+  return (await get(ref(db, `rooms/${code}/questions/${qid}`))).val();
+}
+export async function getMyResponse(code, qid, uid) {
+  return (await get(ref(db, `rooms/${code}/responses/${qid}/${uid}`))).val();
+}
+export async function getAnswerKey(code, qid) {
+  return (await get(ref(db, `roomSecrets/${code}/keys/${qid}`))).val();
+}
+export async function getAllResponses(code, qid) {
+  return (await get(ref(db, `rooms/${code}/responses/${qid}`))).val() || {};
+}
+export async function getAllVotes(code, qid) {
+  return (await get(ref(db, `rooms/${code}/votes/${qid}`))).val() || {};
+}

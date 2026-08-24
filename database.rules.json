@@ -1,0 +1,82 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "rooms": {
+      "$room": {
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && auth.token.firebase.sign_in_provider === 'google.com' && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['ownerUid','ownerNickname','phase','maxPlayers','creationSeconds','answerSeconds']) && newData.child('maxPlayers').isNumber() && newData.child('maxPlayers').val() >= 2 && newData.child('maxPlayers').val() <= 10 && newData.child('creationSeconds').isNumber() && newData.child('creationSeconds').val() >= 15 && newData.child('creationSeconds').val() <= 300 && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 180"
+        },
+
+        "players": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (data.exists() || root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby')",
+            ".validate": "newData.hasChildren(['nickname','online','joinedAt','google']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('online').isBoolean() && newData.child('google').isBoolean()"
+          }
+        },
+
+        "questions": {
+          ".read": "auth != null",
+          "$qid": {
+            ".write": "auth != null && root.child('rooms').child($room).child('meta').child('phase').val() === 'creating' && ((!data.exists() && newData.child('authorUid').val() === auth.uid) || (data.exists() && data.child('authorUid').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['authorUid','authorNickname','type','text','createdAt']) && newData.child('authorUid').val() === auth.uid && newData.child('authorNickname').isString() && newData.child('authorNickname').val().length >= 2 && newData.child('authorNickname').val().length <= 18 && newData.child('text').isString() && newData.child('text').val().length >= 5 && newData.child('text').val().length <= 500 && (newData.child('type').val() === 'multiple' || newData.child('type').val() === 'discursive')"
+          }
+        },
+
+        "questionOrder": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid"
+        },
+
+        "responses": {
+          "$qid": {
+            ".read": "auth != null && (root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid || root.child('rooms').child($room).child('meta').child('phase').val() === 'voting' || root.child('rooms').child($room).child('meta').child('phase').val() === 'result' || root.child('rooms').child($room).child('meta').child('phase').val() === 'finished')",
+            "$uid": {
+              ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid || root.child('rooms').child($room).child('meta').child('phase').val() === 'voting' || root.child('rooms').child($room).child('meta').child('phase').val() === 'result' || root.child('rooms').child($room).child('meta').child('phase').val() === 'finished')",
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' && root.child('rooms').child($room).child('meta').child('currentQuestionId').val() === $qid",
+              ".validate": "newData.hasChildren(['value','submittedAt'])"
+            }
+          }
+        },
+
+        "votes": {
+          "$qid": {
+            ".read": "auth != null && (root.child('rooms').child($room).child('meta').child('phase').val() === 'voting' || root.child('rooms').child($room).child('meta').child('phase').val() === 'result' || root.child('rooms').child($room).child('meta').child('phase').val() === 'finished')",
+            "$targetUid": {
+              "$voterUid": {
+                ".write": "auth != null && auth.uid === $voterUid && $targetUid !== $voterUid && root.child('rooms').child($room).child('meta').child('phase').val() === 'voting' && root.child('rooms').child($room).child('meta').child('currentQuestionId').val() === $qid",
+                ".validate": "newData.val() === true || !newData.exists()"
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "roomSecrets": {
+      "$room": {
+        "keys": {
+          "$qid": {
+            ".read": "auth != null && (data.child('authorUid').val() === auth.uid || root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid || root.child('rooms').child($room).child('meta').child('phase').val() === 'result' || root.child('rooms').child($room).child('meta').child('phase').val() === 'finished')",
+            ".write": "auth != null && root.child('rooms').child($room).child('meta').child('phase').val() === 'creating' && ((!data.exists() && newData.child('authorUid').val() === auth.uid) || (data.exists() && data.child('authorUid').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['authorUid','correctIndex']) && newData.child('authorUid').val() === auth.uid && newData.child('correctIndex').isNumber() && newData.child('correctIndex').val() >= 0 && newData.child('correctIndex').val() <= 5"
+          }
+        }
+      }
+    },
+
+    "scores": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid",
+        "$uid": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        }
+      }
+    }
+  }
+}
