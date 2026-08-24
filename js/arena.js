@@ -13,8 +13,9 @@ import {
   createRoom,
   roomExists,
   joinPlayer,
-  setupPresence,
   clearPresenceListener,
+  leaveRoom,
+  cleanupAbandonedRooms,
   updateRoomSettings,
   uploadRoomPdf,
   submitQuestion,
@@ -275,14 +276,24 @@ function applyInviteMode() {
   setTimeout(() => $("#joinNickname")?.focus(), 50);
 }
 
-function showHome() {
+async function showHome() {
+  const leavingCode = state.roomCode;
+  const leavingPlayerId = state.playerId;
+
   state.unsubs.forEach((unsub) => unsub?.());
   state.unsubs = [];
   state.voteUnsub?.();
   state.responseUnsub?.();
   state.voteUnsub = null;
   state.responseUnsub = null;
-  clearPresenceListener();
+  stopTimer();
+
+  if (leavingCode && leavingPlayerId) {
+    try { await leaveRoom(leavingCode, leavingPlayerId); } catch (error) { console.warn("Falha ao sair da sala", error); }
+  } else {
+    await clearPresenceListener({ cancelDisconnect: true });
+  }
+
   state.roomCode = null;
   state.meta = null;
   state.playerId = null;
@@ -291,7 +302,6 @@ function showHome() {
   state.questions = {};
   state.phaseRenderKey = "";
   state.roomCodeVisible = false;
-  stopTimer();
   homeView.classList.add("active");
   roomView.classList.remove("active");
   history.replaceState({}, "", "./arena.html");
@@ -305,7 +315,6 @@ async function enterRoom(code) {
   homeView.classList.remove("active");
   roomView.classList.add("active");
   history.replaceState({}, "", buildInviteUrl(code));
-  await setupPresence(code, state.playerId);
   setupRoomListeners(code);
 }
 
@@ -314,6 +323,11 @@ function setupRoomListeners(code) {
   state.unsubs = [];
 
   state.unsubs.push(listenRoomMeta(code, async (meta) => {
+    if (!meta) {
+      toast("Esta sala não existe mais.", "error");
+      await showHome();
+      return;
+    }
     state.meta = meta;
     renderRoomCode();
     $("#roomNameLabel").textContent = meta?.roomName || "Sala";
@@ -345,28 +359,25 @@ function setupRoomListeners(code) {
 
 function orderedPlayers() {
   return Object.entries(state.players)
+    .filter(([, player]) => player?.online === true)
     .map(([uid, player]) => ({ uid, ...player, score: Number(state.scores[uid] || 0) }))
     .sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
-      if (a.online !== b.online) return Number(b.online) - Number(a.online);
       return String(a.nickname || "").localeCompare(String(b.nickname || ""), "pt-BR");
     });
 }
 
 function renderPlayerList() {
-  const online = onlinePlayers().length;
-  $("#playerCountLabel").textContent = `${online}/10`;
-  const rows = orderedPlayers().map((player, index) => {
+  const players = orderedPlayers();
+  $("#playerCountLabel").textContent = `${players.length}/10`;
+  const rows = players.map((player, index) => {
     const isMe = player.uid === state.playerId;
     return `
       <div class="player-row ${isMe ? "highlight" : ""}">
         <div class="player-left">
-          <span class="player-dot ${player.online ? "online" : ""}"></span>
+          <span class="player-position">${index + 1}º</span>
           <div class="player-meta">
-            <div class="player-name">${index + 1}. ${escapeHtml(player.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
-            <div class="player-extra">
-              ${!player.online ? '<span class="mini-badge">Offline</span>' : ""}
-            </div>
+            <div class="player-name">${escapeHtml(player.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
           </div>
         </div>
         <div class="player-score">${state.meta?.activityMode === "pdf" ? "atividade" : (state.meta?.scoringEnabled ? `${player.score} pts` : "sem pontos")}</div>
@@ -1163,13 +1174,21 @@ async function tryRestoreRoomFromUrl() {
   const code = inviteCodeFromUrl();
   if (!code) return;
   applyInviteMode();
+
+  const meta = await roomExists(code);
+  if (!meta) return;
+
   const storedPlayerId = isGoogleUser(state.user) ? state.user.uid : getStoredRoomPlayerId(code);
   if (!storedPlayerId) return;
-  const playerSnap = await get(ref(db, `rooms/${code}/players/${storedPlayerId}`));
-  if (playerSnap.exists()) {
-    state.playerId = storedPlayerId;
-    await enterRoom(code);
-  }
+
+  const memberSnap = await get(ref(db, `rooms/${code}/members/${storedPlayerId}`));
+  if (!memberSnap.exists()) return;
+
+  const member = memberSnap.val();
+  state.playerId = storedPlayerId;
+  await joinPlayer(code, storedPlayerId, member.nickname || "Jogador", { google: Boolean(member.google) });
+  rememberRoomPlayerId(code, storedPlayerId);
+  await enterRoom(code);
 }
 
 $("#joinCode").addEventListener("input", (event) => { event.target.value = normalizeCode(event.target.value); });
@@ -1331,6 +1350,12 @@ onAuthStateChanged(auth, async (user) => {
       state.user = auth.currentUser;
       renderAuth();
     }
+  }
+
+  try {
+    await cleanupAbandonedRooms({ excludeCode: state.roomCode || inviteCodeFromUrl() });
+  } catch (error) {
+    console.warn("Limpeza de salas abandonadas não pôde ser concluída.", error);
   }
 
   if (!configLooksReady) {

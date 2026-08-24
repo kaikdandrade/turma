@@ -370,8 +370,23 @@ textarea { min-height: 112px; resize: vertical; }
 .player-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 15px; background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .065); }
 .player-row.highlight { border-color: rgba(255, 210, 31, .23); background: rgba(255, 210, 31, .055); }
 .player-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.player-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: #4c6c9e; }
-.player-dot.online { background: var(--green-400); box-shadow: 0 0 0 4px rgba(60, 224, 160, .08); }
+.player-position {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #eaf8ff;
+  background: linear-gradient(135deg, rgba(20, 105, 255, .26), rgba(43, 221, 239, .13));
+  border: 1px solid rgba(95, 220, 244, .16);
+  font-size: .72rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.player-row:nth-child(1) .player-position { color: #2a2200; background: linear-gradient(135deg, #ffe66a, #ffc928); border-color: rgba(255, 229, 100, .45); }
+.player-row:nth-child(2) .player-position { color: #102247; background: linear-gradient(135deg, #d7e7f7, #9fc8ec); border-color: rgba(211, 234, 255, .4); }
+.player-row:nth-child(3) .player-position { color: #2f1608; background: linear-gradient(135deg, #f4ba7b, #d98d4b); border-color: rgba(244, 186, 123, .38); }
 .player-meta { min-width: 0; }
 .player-name { max-width: 150px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .82rem; font-weight: 700; }
 .player-extra { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
@@ -896,4 +911,90 @@ input[type="file"]::file-selector-button {
 @media (max-width: 520px) {
   .numeric-control { grid-template-columns: 42px minmax(88px, 1fr) 42px; }
   .numeric-step { width: 42px; min-height: 46px; }
+}
+
+
+/* v8 - settings modal overflow repair */
+.settings-dialog {
+  width: min(760px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: visible;
+}
+.settings-dialog .dialog-shell {
+  width: 100%;
+  max-width: 100%;
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.settings-dialog .dialog-header,
+.settings-dialog .dialog-footer {
+  flex: 0 0 auto;
+}
+.settings-dialog .dialog-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.settings-dialog .dialog-content > *,
+.settings-dialog .settings-section,
+.settings-dialog .settings-mode-panel,
+.settings-dialog .activity-mode-grid,
+.settings-dialog .timer-setting-row,
+.settings-dialog .form-grid,
+.settings-dialog .field-group,
+.settings-dialog .switch-card,
+.settings-dialog .mode-card,
+.settings-dialog .numeric-control,
+.settings-dialog .numeric-input-shell,
+.settings-dialog input,
+.settings-dialog select,
+.settings-dialog textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+.settings-dialog .numeric-control { width: 100%; }
+.settings-dialog .numeric-input-shell { width: 100%; }
+.settings-dialog input[type="file"] { overflow: hidden; text-overflow: ellipsis; }
+
+@media (min-width: 760px) and (min-height: 760px) {
+  .settings-dialog .dialog-content {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  .settings-dialog .settings-mode-panel { gap: 10px; }
+  .settings-dialog .timer-setting-row { gap: 10px; }
+  .settings-dialog .switch-card { padding-top: 11px; padding-bottom: 11px; }
+}
+
+@media (max-width: 560px) {
+  .settings-dialog {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .settings-dialog .dialog-shell { max-height: calc(100dvh - 16px); }
+  .settings-dialog .dialog-header,
+  .settings-dialog .dialog-content,
+  .settings-dialog .dialog-footer { padding-left: 14px; padding-right: 14px; }
+  .settings-dialog .dialog-footer { flex-wrap: wrap; }
+  .settings-dialog .dialog-footer .btn { flex: 1 1 140px; }
+}
+
+@media (min-width: 700px) {
+  .settings-dialog .settings-options {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .settings-dialog .settings-options .switch-card {
+    align-items: flex-start;
+    min-height: 88px;
+  }
 }

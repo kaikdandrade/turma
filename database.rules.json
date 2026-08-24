@@ -12,7 +12,7 @@
         "players": {
           ".read": true,
           "$playerId": {
-            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby')",
+            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby' || root.child('rooms').child($room).child('members').child($playerId).exists())",
             ".validate": "newData.hasChildren(['nickname','online','joinedAt','google']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('online').isBoolean() && newData.child('google').isBoolean()"
           },
           ".validate": "newData.numChildren() <= 10"
@@ -54,6 +54,14 @@
             ".write": "root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering' && root.child('rooms').child($room).child('players').child($playerId).exists() && !data.exists()",
             ".validate": "newData.hasChildren(['answers','submittedAt']) && newData.child('answers').exists()"
           }
+        },
+        ".write": "!newData.exists() && !data.child('players').exists()",
+        "members": {
+          ".read": true,
+          "$playerId": {
+            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby')",
+            ".validate": "newData.hasChildren(['nickname','joinedAt','google']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('google').isBoolean()"
+          }
         }
       }
     },
@@ -65,16 +73,24 @@
             ".write": "root.child('rooms').child($room).child('meta').child('phase').val() === 'creating'",
             ".validate": "newData.hasChildren(['authorUid','correctIndex']) && newData.child('authorUid').isString() && newData.child('correctIndex').isNumber() && newData.child('correctIndex').val() >= 0 && newData.child('correctIndex').val() <= 5"
           }
-        }
+        },
+        ".write": "!newData.exists() && !root.child('rooms').child($room).exists()"
       }
     },
     "scores": {
       "$room": {
         ".read": true,
-        ".write": "auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid",
+        ".write": "(auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || (!newData.exists() && !root.child('rooms').child($room).exists())",
         "$uid": {
           ".validate": "newData.isNumber() && newData.val() >= 0"
         }
+      }
+    },
+    "roomRegistry": {
+      ".read": true,
+      "$room": {
+        ".write": "(!data.exists() && auth != null && auth.token.firebase.sign_in_provider === 'google.com' && newData.child('ownerUid').val() === auth.uid) || (!newData.exists() && !root.child('rooms').child($room).exists())",
+        ".validate": "newData.hasChildren(['ownerUid','createdAt']) && newData.child('ownerUid').isString()"
       }
     }
   }

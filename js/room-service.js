@@ -14,11 +14,14 @@ import {
   storageRef,
   uploadBytes,
   getDownloadURL,
+  remove,
   isGoogleUser
 } from "./firebase-service.js";
 import { randomRoomCode, shuffle } from "./utils.js";
 
 let presenceUnsubscribe = null;
+let presenceDisconnectTask = null;
+let presenceSession = null;
 
 export async function getServerNow() {
   try {
@@ -73,6 +76,7 @@ export async function createRoom({ roomName, nickname }) {
 
   await set(ref(db, `rooms/${code}/meta`), meta);
   await joinPlayer(code, user.uid, nickname, { google: true });
+  await set(ref(db, `roomRegistry/${code}`), { ownerUid: user.uid, createdAt: now });
   return code;
 }
 
@@ -89,47 +93,161 @@ export async function joinPlayer(code, playerId, nickname, { google = false } = 
   const meta = metaSnap.val();
 
   const myRef = ref(db, `rooms/${code}/players/${playerId}`);
-  const mySnap = await get(myRef);
-  const playersSnap = await get(ref(db, `rooms/${code}/players`));
+  const memberRef = ref(db, `rooms/${code}/members/${playerId}`);
+  const [mySnap, memberSnap, playersSnap] = await Promise.all([
+    get(myRef),
+    get(memberRef),
+    get(ref(db, `rooms/${code}/players`))
+  ]);
   const players = playersSnap.val() || {};
-  const onlineCount = Object.values(players).filter((player) => player?.online).length;
+  const onlineCount = Object.keys(players).length;
+  const returningMember = memberSnap.exists();
 
-  if (!mySnap.exists()) {
+  if (!mySnap.exists() && !returningMember) {
     if (meta.phase !== "lobby") throw new Error("A partida já começou. Novos jogadores não podem entrar agora.");
     if (onlineCount >= 10) throw new Error("A sala já atingiu o limite de 10 jogadores.");
   }
 
-  await set(myRef, {
+  const previousMember = memberSnap.val() || {};
+  const memberData = {
     nickname,
-    online: true,
-    joinedAt: mySnap.exists() ? (mySnap.val().joinedAt || serverTimestamp()) : serverTimestamp(),
+    joinedAt: previousMember.joinedAt || mySnap.val()?.joinedAt || serverTimestamp(),
     google: Boolean(google)
-  });
+  };
+  const playerData = { ...memberData, online: true };
+
+  await set(memberRef, memberData);
+  await set(myRef, playerData);
 
   localStorage.setItem(`qlash:nickname:${code}:${playerId}`, nickname);
-  await setupPresence(code, playerId);
+  await setupPresence(code, playerId, playerData);
   return meta;
 }
 
-export async function setupPresence(code, playerId) {
+export async function setupPresence(code, playerId, playerData = null) {
   if (presenceUnsubscribe) presenceUnsubscribe();
-  const connectedRef = ref(db, ".info/connected");
-  const playerOnlineRef = ref(db, `rooms/${code}/players/${playerId}/online`);
+  try { await presenceDisconnectTask?.cancel?.(); } catch {}
 
+  const connectedRef = ref(db, ".info/connected");
+  const playerRef = ref(db, `rooms/${code}/players/${playerId}`);
+
+  let cachedPlayer = playerData;
+  if (!cachedPlayer) {
+    const [playerSnap, memberSnap] = await Promise.all([
+      get(playerRef),
+      get(ref(db, `rooms/${code}/members/${playerId}`))
+    ]);
+    const source = playerSnap.val() || memberSnap.val();
+    if (source) cachedPlayer = { ...source, online: true };
+  }
+
+  presenceSession = { code, playerId, playerData: cachedPlayer };
   presenceUnsubscribe = onValue(connectedRef, async (snap) => {
-    if (snap.val() !== true) return;
+    if (snap.val() !== true || !presenceSession?.playerData) return;
     try {
-      await onDisconnect(playerOnlineRef).set(false);
-      await set(playerOnlineRef, true);
+      presenceDisconnectTask = onDisconnect(playerRef);
+      await presenceDisconnectTask.remove();
+      await set(playerRef, { ...presenceSession.playerData, online: true });
     } catch (error) {
       console.warn("Presence error", error);
     }
   });
 }
 
-export function clearPresenceListener() {
+export async function clearPresenceListener({ cancelDisconnect = false } = {}) {
   if (presenceUnsubscribe) presenceUnsubscribe();
   presenceUnsubscribe = null;
+  if (cancelDisconnect) {
+    try { await presenceDisconnectTask?.cancel?.(); } catch {}
+  }
+  presenceDisconnectTask = null;
+  presenceSession = null;
+}
+
+async function deleteRoomData(code) {
+  await remove(ref(db, `rooms/${code}`));
+  await Promise.allSettled([
+    remove(ref(db, `roomSecrets/${code}`)),
+    remove(ref(db, `scores/${code}`)),
+    remove(ref(db, `roomRegistry/${code}`))
+  ]);
+}
+
+export async function cleanupRoomIfEmpty(code) {
+  if (!code) return false;
+
+  const [metaSnap, playersSnap] = await Promise.all([
+    get(ref(db, `rooms/${code}/meta`)),
+    get(ref(db, `rooms/${code}/players`))
+  ]);
+
+  if (!metaSnap.exists()) {
+    await Promise.allSettled([
+      remove(ref(db, `roomSecrets/${code}`)),
+      remove(ref(db, `scores/${code}`)),
+      remove(ref(db, `roomRegistry/${code}`))
+    ]);
+    return true;
+  }
+
+  const players = playersSnap.val() || {};
+  const staleIds = Object.entries(players)
+    .filter(([, player]) => player?.online !== true)
+    .map(([playerId]) => playerId);
+
+  if (staleIds.length) {
+    await Promise.allSettled(staleIds.map((playerId) => remove(ref(db, `rooms/${code}/players/${playerId}`))));
+  }
+
+  const remainingSnap = staleIds.length
+    ? await get(ref(db, `rooms/${code}/players`))
+    : playersSnap;
+
+  if (!remainingSnap.exists() || remainingSnap.numChildren() === 0) {
+    await deleteRoomData(code);
+    return true;
+  }
+  return false;
+}
+
+export async function leaveRoom(code, playerId) {
+  if (!code || !playerId) return;
+  try { await presenceDisconnectTask?.cancel?.(); } catch {}
+  if (presenceUnsubscribe) presenceUnsubscribe();
+  presenceUnsubscribe = null;
+  presenceDisconnectTask = null;
+  presenceSession = null;
+
+  await Promise.allSettled([
+    remove(ref(db, `rooms/${code}/players/${playerId}`)),
+    remove(ref(db, `rooms/${code}/members/${playerId}`))
+  ]);
+  await cleanupRoomIfEmpty(code);
+}
+
+export async function cleanupAbandonedRooms({ excludeCode = "" } = {}) {
+  const candidates = new Set();
+
+  try {
+    const registrySnap = await get(ref(db, "roomRegistry"));
+    if (registrySnap.exists()) {
+      Object.keys(registrySnap.val() || {}).forEach((code) => candidates.add(code));
+    }
+  } catch {}
+
+  try {
+    for (let index = 0; index < localStorage.length; index++) {
+      const key = localStorage.key(index) || "";
+      const match = key.match(/^qlash:roomPlayer:([A-Z0-9]{6})$/i);
+      if (match) candidates.add(match[1].toUpperCase());
+    }
+  } catch {}
+
+  const excluded = String(excludeCode || "").toUpperCase();
+  for (const code of candidates) {
+    if (code === excluded) continue;
+    try { await cleanupRoomIfEmpty(code); } catch {}
+  }
 }
 
 export async function uploadRoomPdf(code, file) {
