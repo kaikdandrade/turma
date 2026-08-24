@@ -1,50 +1,56 @@
-# Qlashh — versão 15
+# Qlashh — versão 16
 
 Qlashh é uma gincana de estudos multiplayer feita com HTML, CSS, JavaScript, Firebase Authentication, Firebase Realtime Database e Firebase Hosting.
 
 O projeto não usa Firebase Storage.
 
-## Novidades da v15
+## Novidades da v16
 
-### Canal de voz
+### Canal de voz automático
 
-O sistema WebRTC foi refinado e agora usa os ícones personalizados do projeto:
+Quando o criador permite áudio na sala, o Qlashh tenta conectar automaticamente todos os jogadores ao canal de voz e solicita a permissão de microfone do navegador. Não existe mais o bloco separado “Canal de voz ativo”.
 
-- `assets/voice-mic-idle.png`: jogador no canal, sem fala detectada;
-- `assets/voice-mic-speaking.png`: jogador falando;
-- `assets/voice-mic-muted.png`: jogador mutado localmente por você;
-- `assets/voice-headphones-on.png`: você está ouvindo a sala;
-- `assets/voice-headphones-muted.png`: você parou de ouvir todos;
-- `assets/room-code-eye.png`: visualizar temporariamente o código da sala.
+Os controles ficam diretamente na lista **Jogadores na sala**:
 
-Na lista de jogadores, os ícones de microfone permitem mutar ou desmutar jogadores individualmente. No bloco do próprio jogador, o ícone de fone permite parar de ouvir todos os participantes de uma vez sem alterar o estado deles para os demais.
+- no próprio jogador, o ícone de microfone liga/desliga o próprio microfone;
+- o microfone alterna visualmente entre parado, falando e mutado;
+- no próprio jogador, o ícone de fone permite parar de ouvir todos e voltar a ouvir;
+- nos demais jogadores, clicar no microfone muta/desmuta apenas aquele jogador para você;
+- o destaque da caixa continua indicando quem está falando.
 
-O destaque visual da caixa continua indicando quando alguém está falando.
+Se o navegador bloquear a permissão de microfone, o jogador continua na sala e pode tocar no próprio ícone de microfone para tentar novamente.
 
-Nas configurações, o criador da sala pode habilitar ou desabilitar o **Canal de voz**.
+O áudio usa WebRTC entre os navegadores. O Realtime Database é usado apenas para sinalização e estado temporário da chamada. Não existe TURN pago nesta versão.
 
-O áudio continua sendo transmitido diretamente entre navegadores com WebRTC. O Realtime Database é usado somente para presença e sinalização. A implementação usa STUN público e não possui TURN pago.
+### Convites da sala
 
-### Lobby reorganizado
+Foi adicionada uma configuração para definir se os demais integrantes podem compartilhar a sala:
 
-- O antigo bloco superior da sala foi removido.
-- O código agora aparece à direita do título do lobby.
-- O código permanece oculto e só aparece enquanto o botão de olho estiver pressionado.
-- Os botões **Copiar código**, **Copiar link** e **Configurações** ficam em um bloco próprio acima de **Jogadores na sala**.
+- **Permitir convites**: jogadores podem copiar código e link;
+- **Somente o criador**: somente o criador recebe essas ações.
 
-### Banco de questões
+No lobby, **Copiar código**, **Copiar link** e **Configurações** agora ficam em uma barra logo abaixo do cabeçalho da sala. A configuração continua disponível apenas para o criador.
 
-Os radios foram personalizados para a identidade do Qlashh, inclusive a seleção da alternativa correta.
+### Contagem regressiva sincronizada
 
-O aviso ao lado de **Adicionar alternativa** agora destaca em amarelo:
+Ao iniciar a atividade, uma sobreposição de contagem **5, 4, 3, 2, 1, 0** é exibida em todos os jogadores usando o horário do servidor como referência.
 
-> Não esqueça de marcar a alternativa correta da questão.
+Os efeitos sonoros da contagem foram refeitos com um som mais forte e característico, gerado pelo próprio navegador com Web Audio API.
 
-### PDF
+### Visualizador de PDF
 
-A área de envio foi realinhada e o aviso foi reduzido para **PDF de até 4 MB.**
+O visualizador personalizado com PDF.js foi refinado:
 
-O envio também evita retransmitir o mesmo PDF. O navegador calcula uma impressão digital do arquivo. Se o PDF selecionado for o mesmo já salvo, somente a quantidade de respostas é atualizada. Se o arquivo mudar, os dados anteriores são substituídos pelo novo PDF no Realtime Database.
+- documento com área maior;
+- navegação anterior/próxima;
+- campo para ir diretamente a uma página;
+- indicador de progresso do documento;
+- zoom;
+- ajuste à largura;
+- modo tela cheia;
+- toolbar e área do papel redesenhadas para o visual do Qlashh.
+
+As respostas continuam abaixo do PDF e aparecem uma por vez.
 
 ## Serviços Firebase utilizados
 
@@ -54,44 +60,10 @@ O envio também evita retransmitir o mesmo PDF. O navegador calcula uma impress�
 
 Não é utilizado Firebase Storage.
 
-## Configuração
-
-Os dados públicos do projeto Firebase ficam em `js/firebase-config.js`.
-
-No Firebase Authentication, ative o provedor Google. O login Google é obrigatório para criar uma sala e opcional para entrar em uma sala existente.
-
 ## Publicação
 
-Publique as regras atualizadas do Realtime Database junto com o Hosting:
+Como `database.rules.json` foi atualizado, publique Hosting e Database:
 
 ```bash
 firebase deploy --only hosting,database
-```
-
-## Estrutura principal
-
-```text
-Qlashh/
-├── index.html
-├── arena.html
-├── database.rules.json
-├── firebase.json
-├── README.md
-├── assets/
-│   ├── room-code-eye.png
-│   ├── voice-headphones-muted.png
-│   ├── voice-headphones-on.png
-│   ├── voice-mic-idle.png
-│   ├── voice-mic-muted.png
-│   └── voice-mic-speaking.png
-├── css/
-│   └── styles.css
-└── js/
-    ├── arena.js
-    ├── firebase-config.js
-    ├── firebase-service.js
-    ├── pdf-viewer.js
-    ├── room-service.js
-    ├── utils.js
-    └── voice-service.js
 ```
