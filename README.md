@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://quellesh.web.app">
+  <a href="https://qlashh.web.app">
     <img src="./assets/qlash-logo.png" alt="QLashh" width="310">
   </a>
 </p>
