@@ -1,35 +1,35 @@
 <p align="center">
   <a href="https://quellesh.web.app">
-    <img src="./assets/qlash-logo.png" alt="Qlashh" width="310">
+    <img src="./assets/qlash-logo.png" alt="QLashh" width="310">
   </a>
 </p>
 
-<h1 align="center">Qlashh</h1>
+<h1 align="center">QLashh</h1>
 
 <p align="center">
   Uma sala de estudos multiplayer que transforma revisão, exercícios e atividades em uma experiência de grupo mais dinâmica.
 </p>
 
 <p align="center">
-  <a href="https://quellesh.web.app">
-    <img src="https://img.shields.io/badge/Acessar-quellesh.web.app-075BFF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acessar o Qlashh">
+  <a href="https://qlashh.web.app">
+    <img src="https://img.shields.io/badge/Acessar-qlashh.web.app-075BFF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acessar QLashh">
   </a>
   <img src="https://img.shields.io/badge/jogadores-at%C3%A9%2010-F8C52C?style=for-the-badge" alt="Até 10 jogadores">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-22C55E?style=for-the-badge" alt="Licença MIT">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/HTML5-estrutura-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5">
-  <img src="https://img.shields.io/badge/CSS3-interface-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3">
-  <img src="https://img.shields.io/badge/JavaScript-l%C3%B3gica-F7DF1E?style=flat-square&logo=javascript&logoColor=111" alt="JavaScript">
-  <img src="https://img.shields.io/badge/Firebase-auth%20%2B%20banco-FFCA28?style=flat-square&logo=firebase&logoColor=111" alt="Firebase">
-  <img src="https://img.shields.io/badge/WebRTC-canal%20de%20voz-333333?style=flat-square&logo=webrtc&logoColor=white" alt="WebRTC">
-  <img src="https://img.shields.io/badge/PDF.js-visualizador-B30B00?style=flat-square&logo=adobeacrobatreader&logoColor=white" alt="PDF.js">
-  <img src="https://img.shields.io/badge/MathLive-matem%C3%A1tica-6C5CE7?style=flat-square" alt="MathLive">
+  <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5">
+  <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3">
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=111" alt="JavaScript">
+  <img src="https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=111" alt="Firebase">
+  <img src="https://img.shields.io/badge/WebRTC-333333?style=flat-square&logo=webrtc&logoColor=white" alt="WebRTC">
+  <img src="https://img.shields.io/badge/PDF.js-B30B00?style=flat-square&logo=adobeacrobatreader&logoColor=white" alt="PDF.js">
+  <img src="https://img.shields.io/badge/MathLive-6C5CE7?style=flat-square" alt="MathLive">
 </p>
 
 <p align="center">
-  <strong><a href="https://quellesh.web.app">Abrir o Qlashh</a></strong>
+  <strong><a href="https://quellesh.web.app">Abrir QLashh</a></strong>
 </p>
 
 ---
