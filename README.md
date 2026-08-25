@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://quellesh.web.app">Abrir QLashh</a></strong>
+  <strong><a href="https://qlashh.web.app">Abrir QLashh</a></strong>
 </p>
 
 ---
@@ -269,7 +269,7 @@ firebase deploy --only hosting,database
 
 O site público do projeto está disponível em:
 
-**https://quellesh.web.app**
+**https://qlashh.web.app**
 
 ## Observações importantes
 
@@ -290,7 +290,7 @@ Este projeto é distribuído sob a **Licença MIT**. Consulte o arquivo [`LICENS
 ---
 
 <p align="center">
-  <strong>Qlashh</strong><br>
+  <strong>QLashh</strong><br>
   Estude em equipe. Jogue para aprender.<br><br>
-  <a href="https://quellesh.web.app">quellesh.web.app</a>
+  <a href="https://qlashh.web.app">qlashh.web.app</a>
 </p>
