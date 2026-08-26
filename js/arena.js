@@ -21,13 +21,12 @@ import {
   fingerprintRoomPdf,
   getRoomPdfSource,
   updateRoomSettings,
-  ownerAddQuestion,
-  ownerRemoveQuestion,
+  addQuestion,
+  removeQuestion,
   startGame,
   completeGameStart,
   getCurrentPlayerQuestion,
   submitCurrentAnswer,
-  setQuestionFeedback,
   finalizeQuestionGame,
   submitPdfAnswers,
   finalizePdfGame,
@@ -40,7 +39,6 @@ import {
   listenMembers,
   listenScores,
   listenQuestions,
-  listenQuestionFeedback,
   listenProgress,
   listenPdfResponses,
   listenResponses,
@@ -70,7 +68,6 @@ const state = {
   members: {},
   scores: {},
   questions: {},
-  feedback: {},
   progress: {},
   pdfResponses: {},
   responses: {},
@@ -104,6 +101,8 @@ const state = {
   },
   voiceSpeaking: {},
   pdfViewer: null,
+  lobbyPdfViewer: null,
+  lobbyPdfObjectUrl: "",
   roomClosedNotified: false,
   closingRoomLocally: false,
   currentMathEditor: null,
@@ -117,6 +116,7 @@ const phaseHeader = $("#phaseHeader");
 const playerList = $("#playerList");
 const authArea = $("#authArea");
 const lobbyContentPanel = $("#lobbyContentPanel");
+const reviewContentPanel = $("#reviewContentPanel");
 const settingsDialog = $("#settingsDialog");
 
 let audioContext = null;
@@ -280,22 +280,37 @@ function clearQuestionDraft(qid) {
   localStorage.removeItem(questionDraftStorageKey(state.roomCode, state.playerId, qid));
 }
 
+function syncSharedMathKeyboard(field) {
+  // O MathLive usa uma única instância de teclado virtual para todos os math-fields.
+  // Mantemos as abas alfabética e matemáticas no mesmo teclado para que digitação
+  // física/padrão e teclado matemático atualizem exatamente o mesmo valor.
+  const keyboard = globalThis.mathVirtualKeyboard;
+  if (!keyboard) return;
+  try { keyboard.layouts = ["alphabetic", "numeric", "symbols", "greek"]; } catch {}
+  try { keyboard.alphabeticLayout = "qwerty"; } catch {}
+  try { field?.setAttribute?.("math-virtual-keyboard-policy", "auto"); } catch {}
+}
+
 function configureMathField(field, { initialValue = "", onChange = () => {}, onLineBreak = null } = {}) {
   if (!field) return;
-  try { field.smartMode = true; } catch {}
-  try { field.mathModeSpace = "\\;"; } catch {}
+  field.setAttribute("smart-mode", "");
+  field.setAttribute("math-virtual-keyboard-policy", "auto");
   field.value = initialValue || "";
 
   let lineBreakHandled = false;
+  const emitValue = () => onChange(String(field.value || ""));
   const handleLineBreak = () => {
     if (typeof onLineBreak === "function") onLineBreak();
     else {
       try { field.executeCommand(["insert", "\\\\"]); } catch { try { field.insert("\\\\"); } catch {} }
     }
-    onChange(String(field.value || ""));
+    emitValue();
   };
 
+  field.addEventListener("focusin", () => syncSharedMathKeyboard(field));
   field.addEventListener("keydown", (event) => {
+    // Shift+Enter é tratado apenas como comando de nova linha; demais teclas físicas
+    // continuam totalmente nas mãos do MathLive, evitando cancelar o teclado padrão.
     if (event.key === "Enter" && event.shiftKey) {
       event.preventDefault();
       lineBreakHandled = true;
@@ -305,13 +320,15 @@ function configureMathField(field, { initialValue = "", onChange = () => {}, onL
   }, { capture: true });
 
   field.addEventListener("beforeinput", (event) => {
-    const type = event.inputType || event.data;
-    if (type === "insertLineBreak" && !lineBreakHandled) {
+    // Em dispositivos móveis, o Return do teclado unificado chega como insertLineBreak.
+    if (event.inputType === "insertLineBreak" && !lineBreakHandled) {
       event.preventDefault();
       handleLineBreak();
     }
   });
-  field.addEventListener("input", () => onChange(String(field.value || "")));
+  field.addEventListener("input", emitValue);
+  field.addEventListener("change", emitValue);
+  syncSharedMathKeyboard(field);
 }
 
 function createMathAnswerEditor(container, { initialValue = "", onChange = () => {} } = {}) {
@@ -327,8 +344,6 @@ function createMathAnswerEditor(container, { initialValue = "", onChange = () =>
   const insertLineAfter = (field) => {
     const next = document.createElement("math-field");
     next.className = "math-answer-line";
-    next.setAttribute("math-virtual-keyboard-policy", "auto");
-    next.setAttribute("smart-mode", "");
     field.insertAdjacentElement("afterend", next);
     bindField(next, "");
     emitChange();
@@ -359,8 +374,6 @@ function createMathAnswerEditor(container, { initialValue = "", onChange = () =>
   initialLines.forEach((value) => {
     const field = document.createElement("math-field");
     field.className = "math-answer-line";
-    field.setAttribute("math-virtual-keyboard-policy", "auto");
-    field.setAttribute("smart-mode", "");
     container.appendChild(field);
     bindField(field, value);
   });
@@ -542,6 +555,10 @@ async function showHome({ leave = false } = {}) {
   try { await voiceChat.leave(); } catch {}
   try { await state.pdfViewer?.destroy?.(); } catch {}
   state.pdfViewer = null;
+  try { await state.lobbyPdfViewer?.destroy?.(); } catch {}
+  state.lobbyPdfViewer = null;
+  if (state.lobbyPdfObjectUrl) { try { URL.revokeObjectURL(state.lobbyPdfObjectUrl); } catch {} }
+  state.lobbyPdfObjectUrl = "";
   clearRoomListeners();
   state.roomCode = null;
   state.meta = null;
@@ -562,6 +579,8 @@ async function showHome({ leave = false } = {}) {
   roomView.classList.remove("active");
   lobbyContentPanel.hidden = true;
   lobbyContentPanel.innerHTML = "";
+  reviewContentPanel.hidden = true;
+  reviewContentPanel.innerHTML = "";
   history.replaceState({}, "", "./arena.html");
   applyInviteMode();
   return true;
@@ -571,6 +590,10 @@ function clearRoomListeners() {
   state.unsubs.forEach((u) => { try { u?.(); } catch {} });
   try { state.pdfViewer?.destroy?.(); } catch {}
   state.pdfViewer = null;
+  try { state.lobbyPdfViewer?.destroy?.(); } catch {}
+  state.lobbyPdfViewer = null;
+  if (state.lobbyPdfObjectUrl) { try { URL.revokeObjectURL(state.lobbyPdfObjectUrl); } catch {} }
+  state.lobbyPdfObjectUrl = "";
   state.unsubs = [];
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
@@ -682,16 +705,8 @@ function setupRoomListeners(code) {
     state.questions = questions;
     if (state.meta?.phase === "lobby") {
       renderLobby();
-      renderLobbyContentPanel();
-    } else {
-      renderOwnerQuestionBank();
+      renderPersonalQuestionPreview();
     }
-  }));
-  state.unsubs.push(listenQuestionFeedback(code, (feedback) => {
-    state.feedback = feedback;
-    if (state.meta?.phase === "lobby") renderLobbyContentPanel();
-    else renderOwnerQuestionBank();
-    if (state.meta?.phase === "answering") updateQuestionFeedbackUI();
   }));
   state.unsubs.push(listenProgress(code, async (progress) => {
     state.progress = progress;
@@ -921,21 +936,36 @@ function renderPhaseHeader() {
 async function renderPhase(force = false) {
   if (!state.meta) return;
   if (!force && gameContent.dataset.phase === state.meta.phase) return;
-  if (state.meta.phase !== "pdfAnswering" && state.pdfViewer) {
+
+  if (state.meta.phase !== "pdfAnswering" && state.meta.phase !== "reviewing" && state.pdfViewer) {
     try { await state.pdfViewer.destroy(); } catch {}
     state.pdfViewer = null;
   }
+  if (state.meta.phase !== "lobby" && state.lobbyPdfViewer) {
+    try { await state.lobbyPdfViewer.destroy(); } catch {}
+    state.lobbyPdfViewer = null;
+    if (state.lobbyPdfObjectUrl) { try { URL.revokeObjectURL(state.lobbyPdfObjectUrl); } catch {} }
+    state.lobbyPdfObjectUrl = "";
+  }
+
   gameContent.dataset.phase = state.meta.phase;
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
   clearInterval(state.countdownTimer);
   state.countdownTimer = null;
+
   if (state.meta.phase === "lobby") {
+    reviewContentPanel.hidden = true;
+    reviewContentPanel.innerHTML = "";
     renderLobby();
     renderLobbyContentPanel();
   } else {
     lobbyContentPanel.hidden = true;
     lobbyContentPanel.innerHTML = "";
+    if (state.meta.phase !== "reviewing") {
+      reviewContentPanel.hidden = true;
+      reviewContentPanel.innerHTML = "";
+    }
     if (state.meta.phase === "countdown") renderCountdown();
     else if (state.meta.phase === "answering") await renderCurrentQuestion();
     else if (state.meta.phase === "pdfAnswering") await renderPdfActivity();
@@ -979,19 +1009,47 @@ function renderCountdown() {
   state.countdownTimer = setInterval(tick, 100);
 }
 
+function questionAuthorIdForUi(question) {
+  return String(question?.authorPlayerId || state.meta?.ownerPlayerId || "");
+}
+
+function personalQuestionEntries() {
+  return Object.entries(state.questions || {})
+    .filter(([, question]) => questionAuthorIdForUi(question) === String(state.playerId || ""))
+    .sort(([aId, a], [bId, b]) => {
+      const timeDiff = Number(a?.createdAt || 0) - Number(b?.createdAt || 0);
+      return timeDiff || aId.localeCompare(bId);
+    });
+}
+
+function ownerQuestionEntries() {
+  return Object.entries(state.questions || {})
+    .filter(([, question]) => questionAuthorIdForUi(question) === String(state.meta?.ownerPlayerId || ""))
+    .sort(([aId, a], [bId, b]) => {
+      const timeDiff = Number(a?.createdAt || 0) - Number(b?.createdAt || 0);
+      return timeDiff || aId.localeCompare(bId);
+    });
+}
+
 function renderLobby() {
   if (!state.meta) return;
   const hasPdf = Boolean(state.meta.pdfSource === "realtime" && state.meta.pdfName);
+  const collaborative = state.meta.activityMode === "questions" && state.meta.allowStudentQuestions === true;
+  const mine = personalQuestionEntries().length;
+  const ownerCount = ownerQuestionEntries().length;
   const contentCount = state.meta.activityMode === "pdf"
     ? (hasPdf ? `${state.meta.pdfQuestionCount} respostas` : "PDF não anexado")
-    : `${Object.keys(state.questions).length} questões`;
+    : (collaborative ? `${mine} ${mine === 1 ? "questão sua" : "questões suas"}` : `${ownerCount} ${ownerCount === 1 ? "questão" : "questões"}`);
+  const lobbyMessage = isOwner()
+    ? "Revise o conteúdo abaixo e inicie quando a turma estiver pronta."
+    : (collaborative ? "Você pode cadastrar suas próprias questões no bloco abaixo. As questões dos demais permanecem ocultas até a atividade começar." : "O criador da sala está preparando a atividade.");
 
   gameContent.innerHTML = `
     <div class="lobby-page">
       <div class="center-state lobby-hero-state"><div class="center-state-inner">
         <img class="lobby-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
         <h2>${isOwner() ? "Sala pronta para começar" : "Aguardando o início"}</h2>
-        <p>${isOwner() ? "Revise o conteúdo abaixo e inicie quando a turma estiver pronta." : "O criador da sala está preparando a atividade."}</p>
+        <p>${lobbyMessage}</p>
         <div class="settings-summary settings-summary-v9">
           <div class="summary-item"><span>Formato</span><strong>${state.meta.activityMode === "pdf" ? "PDF" : "Banco de questões"}</strong></div>
           <div class="summary-item"><span>Conteúdo</span><strong>${contentCount}</strong></div>
@@ -1019,20 +1077,24 @@ function renderLobbyContentPanel() {
     return;
   }
 
-  if (!isOwner()) {
+  const pdfMode = state.meta.activityMode === "pdf";
+  const canManage = pdfMode ? isOwner() : (isOwner() || state.meta.allowStudentQuestions === true);
+  if (!canManage) {
     lobbyContentPanel.hidden = true;
     lobbyContentPanel.innerHTML = "";
     return;
   }
 
+  try { state.lobbyPdfViewer?.destroy?.()?.catch?.(() => {}); } catch {}
+  state.lobbyPdfViewer = null;
   lobbyContentPanel.hidden = false;
   lobbyContentPanel.innerHTML = renderLobbyContentManager();
   bindLobbyContentManager();
 }
 
-
 function renderLobbyContentManager() {
   if (state.meta.activityMode === "pdf") {
+    const hasPdf = Boolean(state.meta.pdfSource === "realtime" && state.meta.pdfName);
     return `
       <section class="lobby-content-manager">
         <div class="lobby-content-heading">
@@ -1043,7 +1105,7 @@ function renderLobbyContentManager() {
           <label class="field-group pdf-file-field">
             <span>Selecionar PDF</span>
             <input id="lobbyPdfFileInput" type="file" accept="application/pdf,.pdf" autocomplete="off">
-            <small class="helper">PDF de até 4 MB.</small>
+            <small class="helper">PDF de até 4 MB. Ao selecionar um arquivo, a pré-visualização abaixo é atualizada antes do envio.</small>
           </label>
           <label class="field-group pdf-count-field">
             <span>Quantidade de respostas</span>
@@ -1055,6 +1117,15 @@ function renderLobbyContentManager() {
           </label>
         </div>
         <div class="content-manager-actions"><button id="saveLobbyPdfButton" class="btn btn-primary" type="button">Salvar PDF da atividade</button></div>
+        <section class="lobby-preview-block lobby-pdf-preview-block">
+          <div class="lobby-preview-heading">
+            <div><span class="kicker">PRÉ-VISUALIZAÇÃO</span><h3>PDF da atividade</h3></div>
+            <span id="lobbyPdfPreviewStatus" class="content-status">${hasPdf ? "Arquivo salvo" : "Selecione um PDF"}</span>
+          </div>
+          <div id="lobbyPdfPreviewRoot" class="qlash-pdf-viewer lobby-pdf-preview-root" aria-label="Pré-visualização do PDF no lobby">
+            ${hasPdf ? '<div class="pdf-preview-placeholder">Carregando pré-visualização...</div>' : '<div class="empty-note">Nenhum PDF selecionado para pré-visualização.</div>'}
+          </div>
+        </section>
       </section>`;
   }
 
@@ -1062,7 +1133,7 @@ function renderLobbyContentManager() {
     <section class="lobby-content-manager">
       <div class="lobby-content-heading">
         <div><span class="kicker">CONTEÚDO</span><h3>Banco de questões</h3></div>
-        <span id="questionBankCount" class="content-status">${Object.keys(state.questions).length} questões</span>
+        <span class="content-status">${state.meta.allowStudentQuestions === true ? "Cadastro colaborativo" : "Questões do criador"}</span>
       </div>
       <div class="question-builder panel-inset lobby-question-builder">
         <div class="type-switch question-type-switch">
@@ -1071,7 +1142,7 @@ function renderLobbyContentManager() {
         </div>
         <input id="ownerQuestionType" type="hidden" autocomplete="off" value="${state.settingsQuestionType}">
         <label class="field-group"><span>Enunciado</span><div id="ownerQuestionMathEditor" class="math-multiline-editor owner-question-math-editor" aria-label="Enunciado da questão"></div></label>
-        <p class="math-input-hint owner-math-hint">Use o teclado matemático para escrever fórmulas, frações, raízes e símbolos no enunciado.</p>
+        <p class="math-input-hint owner-math-hint">Teclado unificado: a digitação normal e o teclado matemático usam o mesmo campo e permanecem sincronizados.</p>
         <label id="ownerQuestionPointsField" class="field-group question-points-field" ${state.meta.scoringEnabled ? "" : "hidden"}>
           <span>Pontos desta questão</span>
           <div class="numeric-control points-control" data-lobby-numeric-control data-min="0" data-max="10000" data-step="10">
@@ -1089,8 +1160,50 @@ function renderLobbyContentManager() {
         </div>
         <button id="addQuestionToBankButton" class="btn btn-primary" type="button">Adicionar ao banco</button>
       </div>
-      <div id="ownerQuestionBank" class="owner-question-bank lobby-question-bank"></div>
+      <section class="lobby-preview-block question-preview-block">
+        <div class="lobby-preview-heading">
+          <div><span class="kicker">PRÉ-VISUALIZAÇÃO PESSOAL</span><h3>Suas questões cadastradas</h3></div>
+          <span id="questionBankCount" class="content-status">0 questões</span>
+        </div>
+        <div id="ownerQuestionBank" class="owner-question-bank lobby-question-bank"></div>
+      </section>
     </section>`;
+}
+
+function fileToPreviewDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Não foi possível preparar a pré-visualização do PDF."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function initLobbyPdfPreview({ source = "", filename = "" } = {}) {
+  const root = $("#lobbyPdfPreviewRoot");
+  if (!root || state.meta?.activityMode !== "pdf" || !isOwner()) return;
+  let previewSource = source;
+  let previewFilename = filename || state.meta.pdfName || "Atividade.pdf";
+  try {
+    if (!previewSource && state.meta.pdfSource === "realtime" && state.meta.pdfName) {
+      previewSource = await getRoomPdfSource(state.roomCode, state.meta);
+    }
+    if (!previewSource) {
+      root.innerHTML = '<div class="empty-note">Nenhum PDF selecionado para pré-visualização.</div>';
+      return;
+    }
+    try { await state.lobbyPdfViewer?.destroy?.(); } catch {}
+    state.lobbyPdfViewer = new QlashPdfViewer(root, {
+      source: previewSource,
+      filename: previewFilename,
+      onError: () => toast("Não foi possível renderizar a pré-visualização do PDF.", "error")
+    });
+    await state.lobbyPdfViewer.init();
+    const status = $("#lobbyPdfPreviewStatus");
+    if (status) status.textContent = source ? "Prévia local" : "Arquivo salvo";
+  } catch (error) {
+    root.innerHTML = `<div class="empty-note">${escapeHtml(error.message || "Não foi possível carregar a pré-visualização.")}</div>`;
+  }
 }
 
 function setupLobbyNumericControls() {
@@ -1114,6 +1227,25 @@ function bindLobbyContentManager() {
   setupLobbyNumericControls();
 
   if (state.meta.activityMode === "pdf") {
+    initLobbyPdfPreview().catch(() => {});
+    $("#lobbyPdfFileInput")?.addEventListener("change", async (event) => {
+      const file = event.currentTarget.files?.[0];
+      if (!file) return initLobbyPdfPreview().catch(() => {});
+      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+        event.currentTarget.value = "";
+        return toast("O arquivo precisa estar em formato PDF.", "error");
+      }
+      if (file.size > 4 * 1024 * 1024) {
+        event.currentTarget.value = "";
+        return toast("Para manter o projeto gratuito, o PDF pode ter no máximo 4 MB.", "error");
+      }
+      try {
+        const source = await fileToPreviewDataUrl(file);
+        await initLobbyPdfPreview({ source, filename: file.name });
+      } catch (error) {
+        toast(error.message || "Não foi possível gerar a pré-visualização.", "error");
+      }
+    });
     $("#saveLobbyPdfButton")?.addEventListener("click", async (event) => {
       const file = $("#lobbyPdfFileInput")?.files?.[0];
       const count = clampNumber($("#lobbyPdfQuestionCount")?.value, 1, 100, 7);
@@ -1170,51 +1302,19 @@ function bindLobbyContentManager() {
     }
     setBusy(event.currentTarget, true, "Adicionando...");
     try {
-      await ownerAddQuestion(state.roomCode, payload);
+      await addQuestion(state.roomCode, state.playerId, payload);
       state.settingsOptions = ["", "", "", ""];
       state.settingsCorrect = 0;
       state.settingsPoints = points;
       state.ownerQuestionMathEditor = createMathAnswerEditor($("#ownerQuestionMathEditor"), { initialValue: "" });
       paintOwnerOptions();
+      renderPersonalQuestionPreview();
       toast("Questão adicionada.", "success");
     } catch (error) {
       toast(error.message, "error");
+    } finally {
       setBusy(event.currentTarget, false);
     }
-  });
-}
-
-function feedbackCounts(qid) {
-  const values = Object.values(state.feedback[qid] || {});
-  return { likes: values.filter((v) => v === "like").length, dislikes: values.filter((v) => v === "dislike").length };
-}
-function myFeedback(qid) { return state.feedback[qid]?.[state.playerId] || ""; }
-function feedbackButtons(qid) {
-  if (isOwner()) {
-    const c = feedbackCounts(qid);
-    return `<div class="question-feedback-owner">Avaliação da turma: <strong>${c.likes}</strong> gostei · <strong>${c.dislikes}</strong> não gostei</div>`;
-  }
-  const mine = myFeedback(qid);
-  return `<div class="question-feedback" data-feedback-qid="${qid}"><span>O que achou desta questão?</span><div><button class="feedback-button ${mine === "like" ? "active" : ""}" data-feedback="like" type="button">Gostei</button><button class="feedback-button ${mine === "dislike" ? "active negative" : ""}" data-feedback="dislike" type="button">Não gostei</button></div></div>`;
-}
-function bindFeedbackButtons(qid) {
-  $$('[data-feedback]', gameContent).forEach((button) => button.addEventListener("click", async () => {
-    const vote = button.dataset.feedback;
-    const next = myFeedback(qid) === vote ? null : vote;
-    await setQuestionFeedback(state.roomCode, qid, state.playerId, next);
-  }));
-}
-function updateQuestionFeedbackUI() {
-  if (!state.current?.qid) return;
-  const box = $(".question-feedback-owner");
-  if (box) {
-    const c = feedbackCounts(state.current.qid);
-    box.innerHTML = `Avaliação da turma: <strong>${c.likes}</strong> gostei · <strong>${c.dislikes}</strong> não gostei`;
-  }
-  const mine = myFeedback(state.current.qid);
-  $$('[data-feedback]', gameContent).forEach((button) => {
-    button.classList.toggle("active", button.dataset.feedback === mine);
-    button.classList.toggle("negative", button.dataset.feedback === "dislike" && button.dataset.feedback === mine);
   });
 }
 
@@ -1235,10 +1335,8 @@ async function renderCurrentQuestion() {
       <div class="question-meta"><span>${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}${state.meta.scoringEnabled ? ` · ${Number(q.points ?? 100)} pts` : ""}</span><span>${index} de ${total}</span></div>
       <div class="question-topline">${timerHtml}</div>
       <div class="question-title">${mathDisplayHtml(q.text, "question-title-math")}</div>
-      ${feedbackButtons(current.qid)}
       ${answerHtml}
     </div>`;
-  bindFeedbackButtons(current.qid);
   const discursiveEditorRoot = $("#discursiveMathEditor");
   state.currentMathEditor = discursiveEditorRoot ? createMathAnswerEditor(discursiveEditorRoot, {
     initialValue: getQuestionDraft(current.qid),
@@ -1494,7 +1592,10 @@ function buildReviewTargets() {
   const memberIds = Object.keys(members);
   const targets = [];
   if (state.meta?.reviewMode === "questions") {
-    for (const [qid, question] of Object.entries(state.questions || {})) {
+    const activeOrder = normalizeStoredAnswers(state.meta?.questionOrder).map((qid) => String(qid || "")).filter((qid) => state.questions?.[qid]);
+    const questionIds = activeOrder.length ? activeOrder : Object.keys(state.questions || {});
+    for (const qid of questionIds) {
+      const question = state.questions[qid];
       if (question?.type !== "discursive") continue;
       for (const playerId of memberIds) {
         const response = state.responses?.[qid]?.[playerId];
@@ -1617,31 +1718,51 @@ function renderPeerReview() {
   clearInterval(state.questionTimer);
   clearInterval(state.pdfTimer);
   const reviewMode = state.meta.reviewMode === "pdf" ? "pdf" : "questions";
+
+  if (reviewMode === "pdf") {
+    const currentPage = $(".peer-review-page", gameContent);
+    if (!currentPage || currentPage.dataset.reviewMode !== "pdf") {
+      gameContent.innerHTML = `
+        <div class="peer-review-page pdf-review-material-page" data-review-mode="pdf">
+          <section class="pdf-viewer-card pdf-viewer-wide custom-pdf-card review-pdf-viewer-card">
+            <div class="pdf-viewer-head">
+              <div><span class="kicker">MATERIAL PARA CONSULTA</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>
+              <span class="status-chip">Avaliação da turma abaixo</span>
+            </div>
+            <div id="reviewPdfViewerRoot" class="qlash-pdf-viewer" aria-label="PDF da atividade durante a avaliação"></div>
+          </section>
+        </div>`;
+      initReviewPdfViewer().catch(() => {});
+    }
+
+    reviewContentPanel.hidden = false;
+    if (!$("#peerReviewDynamic", reviewContentPanel)) {
+      reviewContentPanel.innerHTML = '<div id="peerReviewDynamic" class="peer-review-dynamic peer-review-full-width"></div>';
+    }
+    renderPeerReviewDynamic();
+    return;
+  }
+
+  reviewContentPanel.hidden = true;
+  reviewContentPanel.innerHTML = "";
   const currentPage = $(".peer-review-page", gameContent);
-  if (!currentPage || currentPage.dataset.reviewMode !== reviewMode) {
+  if (!currentPage || currentPage.dataset.reviewMode !== "questions") {
     gameContent.innerHTML = `
-      <div class="peer-review-page" data-review-mode="${reviewMode}">
-        ${reviewMode === "pdf" ? `<section class="pdf-viewer-card pdf-viewer-wide custom-pdf-card review-pdf-viewer-card">
-          <div class="pdf-viewer-head"><div><span class="kicker">MATERIAL PARA CONSULTA</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div></div>
-          <div id="reviewPdfViewerRoot" class="qlash-pdf-viewer" aria-label="PDF da atividade durante a avaliação"></div>
-        </section>` : ""}
+      <div class="peer-review-page" data-review-mode="questions">
         <div id="peerReviewDynamic" class="peer-review-dynamic"></div>
       </div>`;
-    if (reviewMode === "pdf") initReviewPdfViewer().catch(() => {});
   }
   renderPeerReviewDynamic();
 }
 
 function renderFinished() {
   const players = orderedPlayers();
-  const feedbackSummary = state.meta?.activityMode === "questions" ? `<div class="feedback-summary-final"><h3>Avaliação das questões</h3>${Object.entries(state.questions).map(([qid,q],i)=>{const c=feedbackCounts(qid);return `<div class="feedback-summary-row"><span class="feedback-question-label"><strong>${i+1}.</strong>${mathDisplayHtml(q.text, "feedback-question-math")}</span><strong>${c.likes} gostei · ${c.dislikes} não gostei</strong></div>`}).join("")}</div>` : "";
   gameContent.innerHTML = `
     <div class="center-state finished-state"><div class="center-state-inner wide-finish">
       <img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
       <h2>Atividade concluída</h2>
       <p>Todos chegaram ao final. A sala voltará ao lobby em alguns segundos para que vocês possam iniciar outra sessão.</p>
       ${state.meta?.scoringEnabled && state.meta?.activityMode === "questions" ? `<div class="ranking">${players.map((p,i)=>`<div class="rank-row"><span class="rank-pos">${i+1}º</span><span>${escapeHtml(p.nickname)}</span><span class="rank-score">${p.score} pts</span></div>`).join("")}</div>` : ""}
-      ${isOwner() ? feedbackSummary : ""}
       <div class="owner-actions">${isOwner()
         ? '<button id="returnLobbyNowButton" class="btn btn-primary" type="button">Voltar ao lobby agora</button>'
         : '<span class="status-chip">Aguardando retorno ao lobby</span>'}</div>
@@ -1681,8 +1802,9 @@ function paintSettingsFromState() {
   $("#voiceDisabled").checked = state.meta.voiceEnabled === false;
   $("#participantInvitesAllowed").checked = state.meta.allowParticipantInvites !== false;
   $("#participantInvitesOwnerOnly").checked = state.meta.allowParticipantInvites === false;
-  $("#lateJoinAllowed").checked = state.meta.allowLateJoin === true;
-  $("#lateJoinBlocked").checked = state.meta.allowLateJoin !== true;
+  $("#lateJoinAllowed").checked = state.meta.allowLateJoin !== false;
+  $("#lateJoinBlocked").checked = state.meta.allowLateJoin === false;
+  $("#allowStudentQuestions").checked = state.meta.allowStudentQuestions === true;
   $("#usePdfTimer").checked = state.meta.usePdfTimer !== false;
   $("#pdfAnswerMinutes").value = String(Math.max(1, Math.round(Number(state.meta.pdfAnswerSeconds || 1800)/60)));
   const editable = state.meta.phase === "lobby";
@@ -1708,7 +1830,9 @@ function syncSettingsPanels() {
   const pdfSwitchCard = $("#pdfTimerSwitchCard");
   const answerField = $("#answerTimerValueField");
   const pdfField = $("#pdfTimerValueField");
+  const studentQuestionsSection = $("#studentQuestionsSettingsSection");
 
+  if (studentQuestionsSection) studentQuestionsSection.hidden = pdfMode;
   setControlGroupDisabled(answerSwitchCard, !questionMode);
   setControlGroupDisabled(pdfSwitchCard, !pdfMode);
   setControlGroupDisabled(answerField, !questionMode || !answerSwitch.checked);
@@ -1718,12 +1842,15 @@ function syncSettingsPanels() {
 function paintOwnerOptions() {
   const list = $("#ownerOptionsList");
   if (!list) return;
-  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row math-option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><math-field class="owner-option-math" data-owner-option="${i}" math-virtual-keyboard-policy="auto" smart-mode aria-label="Alternativa ${LETTERS[i]}">${escapeHtml(value)}</math-field><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
+  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row math-option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><math-field class="owner-option-math" data-owner-option="${i}" aria-label="Alternativa ${LETTERS[i]}"></math-field><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
   $$('[name="ownerCorrectOption"]', list).forEach((radio) => radio.addEventListener("change", () => { state.settingsCorrect = Number(radio.value); }));
   $$('[data-owner-option]', list).forEach((input) => {
-    try { input.smartMode = true; } catch {}
-    input.value = state.settingsOptions[Number(input.dataset.ownerOption)] || "";
-    input.addEventListener("input", () => { state.settingsOptions[Number(input.dataset.ownerOption)] = String(input.value || ""); });
+    const optionIndex = Number(input.dataset.ownerOption);
+    configureMathField(input, {
+      initialValue: state.settingsOptions[optionIndex] || "",
+      onChange: (value) => { state.settingsOptions[optionIndex] = String(value || ""); },
+      onLineBreak: () => {}
+    });
   });
   $$('[data-owner-remove]', list).forEach((button) => button.addEventListener("click", () => {
     const i = Number(button.dataset.ownerRemove);
@@ -1732,18 +1859,35 @@ function paintOwnerOptions() {
     paintOwnerOptions();
   }));
 }
-function renderOwnerQuestionBank() {
+function renderPersonalQuestionPreview() {
   const bank = $("#ownerQuestionBank");
   if (!bank) return;
-  const entries = Object.entries(state.questions);
-  $("#questionBankCount").textContent = `${entries.length} ${entries.length === 1 ? "questão" : "questões"}`;
-  bank.innerHTML = entries.map(([qid,q], i) => {
-    const c = feedbackCounts(qid);
-    return `<article class="owner-question-card"><div class="owner-question-main"><div class="owner-question-tags"><span class="mini-badge">${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span>${state.meta?.scoringEnabled ? `<span class="mini-badge question-points-badge">${Number(q.points ?? 100)} pts</span>` : ""}</div><div class="owner-question-title"><strong>${i+1}.</strong>${mathDisplayHtml(q.text, "owner-question-math-display")}</div><div class="owner-question-feedback"><span>${c.likes} gostei</span><span>${c.dislikes} não gostei</span><small>A avaliação não remove a questão automaticamente.</small></div></div>${state.meta?.phase === "lobby" ? `<button class="btn btn-danger btn-small" data-remove-question="${qid}" type="button">Remover</button>` : ""}</article>`;
-  }).join("") || '<div class="empty-note">Nenhuma questão cadastrada ainda.</div>';
+  const entries = personalQuestionEntries();
+  const count = $("#questionBankCount");
+  if (count) count.textContent = `${entries.length} ${entries.length === 1 ? "questão" : "questões"}`;
+  bank.innerHTML = entries.map(([qid, q], i) => `
+    <article class="owner-question-card personal-question-card">
+      <div class="owner-question-main">
+        <div class="owner-question-tags">
+          <span class="mini-badge">${q.type === "multiple" ? "Múltipla escolha" : "Discursiva"}</span>
+          ${state.meta?.scoringEnabled ? `<span class="mini-badge question-points-badge">${Number(q.points ?? 100)} pts</span>` : ""}
+        </div>
+        <div class="owner-question-title"><strong>${i + 1}.</strong>${mathDisplayHtml(q.text, "owner-question-math-display")}</div>
+        ${q.type === "multiple" ? `<div class="question-preview-options">${(q.options || []).map((option, optionIndex) => `<span><strong>${LETTERS[optionIndex]}.</strong>${mathDisplayHtml(option, "question-preview-option-math")}</span>`).join("")}</div>` : '<div class="question-preview-type-note">Resposta discursiva</div>'}
+      </div>
+      ${state.meta?.phase === "lobby" ? `<button class="btn btn-danger btn-small" data-remove-question="${qid}" type="button">Remover</button>` : ""}
+    </article>`).join("") || '<div class="empty-note">Você ainda não cadastrou nenhuma questão. As questões cadastradas por outras pessoas não aparecem nesta pré-visualização.</div>';
+
   $$('[data-remove-question]', bank).forEach((button) => button.addEventListener("click", async () => {
-    try { await ownerRemoveQuestion(state.roomCode, button.dataset.removeQuestion); }
-    catch (error) { toast(error.message, "error"); }
+    const target = button;
+    setBusy(target, true, "Removendo...");
+    try {
+      await removeQuestion(state.roomCode, state.playerId, target.dataset.removeQuestion);
+      renderPersonalQuestionPreview();
+    } catch (error) {
+      toast(error.message, "error");
+      setBusy(target, false);
+    }
   }));
 }
 
@@ -1770,7 +1914,8 @@ function bindSettings() {
       scoringEnabled: $("#scoringEnabled").checked,
       voiceEnabled: ($('input[name="voiceMode"]:checked')?.value || "enabled") === "enabled",
       allowParticipantInvites: ($('input[name="inviteMode"]:checked')?.value || "enabled") === "enabled",
-      allowLateJoin: ($('input[name="lateJoinMode"]:checked')?.value || "blocked") === "enabled",
+      allowLateJoin: ($('input[name="lateJoinMode"]:checked')?.value || "enabled") === "enabled",
+      allowStudentQuestions: mode === "questions" && $("#allowStudentQuestions").checked,
       usePdfTimer: $("#usePdfTimer").checked,
       pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60
     };

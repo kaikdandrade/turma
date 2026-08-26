@@ -3114,3 +3114,90 @@ body,
 }
 .review-pdf-viewer-card { margin-bottom: 0; }
 .peer-review-dynamic { display: grid; gap: 18px; }
+
+/* v19 - prévias pessoais, cadastro colaborativo e avaliação PDF em largura total */
+.review-content-panel {
+  width: 100%;
+  margin-top: 18px;
+  padding: 20px;
+  overflow: hidden;
+}
+.review-content-panel[hidden] { display: none !important; }
+.review-content-panel .peer-review-dynamic { width: 100%; }
+.review-content-panel .peer-review-answer-grid {
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+}
+.review-content-panel .peer-review-group { width: 100%; }
+.pdf-review-material-page { display: block; }
+.pdf-review-material-page .review-pdf-viewer-card { width: 100%; }
+
+.lobby-preview-block {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(113, 211, 255, .12);
+  background: rgba(2, 19, 54, .42);
+}
+.lobby-preview-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255,255,255,.065);
+}
+.lobby-preview-heading h3 {
+  margin: 4px 0 0;
+  font-family: "Baloo 2", Inter, sans-serif;
+  font-size: 1.18rem;
+}
+.question-preview-block .lobby-question-bank {
+  max-height: 560px;
+  padding-right: 3px;
+}
+.personal-question-card { align-items: flex-start; }
+.question-preview-options {
+  display: grid;
+  gap: 7px;
+  margin-top: 11px;
+}
+.question-preview-options > span {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.055);
+}
+.question-preview-options > span > strong { color: #9deeff; }
+.question-preview-option-math { width: 100%; min-width: 0; }
+.question-preview-type-note {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: .75rem;
+}
+.lobby-pdf-preview-root { min-height: 0; }
+.pdf-preview-placeholder {
+  min-height: 150px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+/* Todos os math-fields editáveis compartilham o mesmo teclado MathLive.
+   A aba alfabética fica disponível junto das abas numérica/símbolos/grego. */
+math-field:not([read-only])::part(virtual-keyboard-toggle) {
+  opacity: .92;
+}
+
+@media (max-width: 760px) {
+  .review-content-panel,
+  .lobby-content-panel { padding: 14px; }
+  .review-content-panel .peer-review-answer-grid { grid-template-columns: 1fr; }
+  .lobby-preview-heading { align-items: flex-start; flex-direction: column; }
+  .lobby-preview-heading .content-status { max-width: 100%; text-align: left; }
+}

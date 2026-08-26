@@ -132,6 +132,7 @@
         </div>
       </div>
 
+      <section id="reviewContentPanel" class="review-content-panel panel" hidden></section>
       <section id="lobbyContentPanel" class="lobby-content-panel panel" hidden></section>
     </section>
   </main>
@@ -170,6 +171,19 @@
               <div><strong>Atividade em PDF</strong><span>Use o PDF preparado no lobby da sala.</span></div>
             </label>
           </div>
+        </section>
+
+        <section id="studentQuestionsSettingsSection" class="settings-section">
+          <div class="settings-section-heading">
+            <strong>Cadastro colaborativo de questões</strong>
+            <span>Disponível apenas no modo Banco de questões.</span>
+          </div>
+          <label id="studentQuestionsSwitchCard" class="switch-card" for="allowStudentQuestions">
+            <div><strong>Permitir estudantes adicionarem questões</strong><span>Cada participante visualiza no lobby
+                apenas as questões que ele próprio cadastrou. As questões dos demais só aparecem durante a
+                atividade.</span></div>
+            <input id="allowStudentQuestions" type="checkbox" autocomplete="off">
+          </label>
         </section>
 
         <section class="settings-section">
