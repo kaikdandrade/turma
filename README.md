@@ -7,7 +7,7 @@
 <h1 align="center">QLashh</h1>
 
 <p align="center">
-  Uma sala de estudos multiplayer que transforma revisão, exercícios e atividades em uma experiência de grupo mais dinâmica.
+  Uma plataforma de estudos multiplayer que transforma revisão, exercícios e atividades em uma experiência colaborativa e dinâmica.
 </p>
 
 <p align="center">
@@ -36,176 +36,269 @@
 
 ## Sobre o projeto
 
-O **Qlashh** é uma plataforma web de estudo em grupo com dinâmica de gincana. Um usuário cria a sala, organiza a atividade e convida os demais participantes. A turma pode responder questões, trabalhar a partir de um PDF, conversar pelo canal de voz e avaliar respostas em conjunto.
+O **QLashh** é uma plataforma web de estudo em grupo com dinâmica de gincana. Um usuário cria uma sala, configura a atividade e convida outros participantes para estudar em conjunto.
 
-A proposta é manter a experiência simples para quem está estudando: os detalhes técnicos ficam por trás da interface e o participante vê apenas o que precisa para entrar, responder, conversar e acompanhar a sessão.
+As atividades podem utilizar um **banco de questões** ou um **arquivo PDF**. A plataforma também possui pontuação, temporizadores, avaliação coletiva de respostas, canal de voz, persistência de sessão e recursos voltados para conteúdos matemáticos.
 
-O projeto foi pensado para funcionar diretamente no navegador, sem aplicação para instalar e sem um servidor próprio dedicado.
+Tudo funciona diretamente no navegador, com uma interface pensada para desktop e dispositivos móveis.
 
 ## Principais recursos
 
 - Salas multiplayer para **até 10 jogadores**.
-- Criação de sala vinculada a uma conta Google.
-- Entrada de participantes por apelido, código ou link de convite.
-- Permissão configurável para que integrantes possam ou não compartilhar convites.
-- Opção de permitir ou bloquear a entrada de novos jogadores depois que a atividade começa.
-- Banco de questões administrado pelo criador da sala.
-- Questões de **múltipla escolha** e **discursivas**.
-- Editor e teclado matemático para enunciados, alternativas e respostas.
+- Criação de sala vinculada à autenticação Google.
+- Entrada por apelido, código da sala ou link de convite.
+- Compartilhamento de código e link conforme permissão definida pelo criador.
+- Opção **Permitir entrada** ativada por padrão para novos jogadores durante a atividade.
+- Banco de questões com perguntas de **múltipla escolha** e **discursivas**.
+- Cadastro colaborativo opcional de questões pelos estudantes.
+- Pré-visualização pessoal das questões cadastradas no lobby.
+- Questões dos outros participantes ocultas até o início da atividade.
+- Sequência global de questões igual para todos os jogadores.
 - Pontuação opcional e valor configurável por questão.
 - Tempo por questão opcional.
-- Atividades baseadas em **PDF de até 4 MB**.
-- Visualizador de PDF próprio, com navegação, zoom, ajuste de largura e tela cheia.
-- Uma resposta por vez nas atividades em PDF, com navegação entre questões.
-- Avaliação coletiva das respostas discursivas e das respostas do PDF.
-- Votação para classificar respostas como corretas ou incorretas.
-- Ordem individual de questões para cada participante.
-- Lista de jogadores funcionando também como ranking quando a pontuação está ativa.
-- Contagem regressiva antes do início da sessão com efeitos sonoros.
-- Efeitos sonoros de interação para mouse e toque.
-- Persistência da sala e do progresso após recarregar a página.
-- Retorno automático ao lobby depois da conclusão de uma sessão.
-- Possibilidade de iniciar várias sessões de estudo na mesma sala.
-- Encerramento da partida atual pelo criador sem apagar a sala.
-- Saída voluntária do estudante a qualquer momento.
-- Fechamento definitivo da sala pelo criador, removendo seus dados e participantes.
-- Interface responsiva para desktop e dispositivos móveis.
+- Atividades em **PDF de até 4 MB**.
+- Pré-visualização do PDF diretamente no lobby.
+- Visualizador próprio com navegação, zoom, ajuste de largura e tela cheia.
+- Respostas do PDF organizadas em um painel separado para avaliação coletiva.
+- Avaliação de respostas discursivas e do PDF com votos em **Correta** ou **Incorreta**.
+- Teclado matemático integrado aos campos de texto.
+- Sincronização entre teclado matemático e teclado padrão do dispositivo.
+- Canal de voz integrado utilizando WebRTC.
+- Lista de jogadores com pontuação e posição.
+- Contagem regressiva antes do início das atividades.
+- Efeitos sonoros de interação.
+- Persistência após recarregar a página.
+- Saída voluntária de estudantes durante a sessão.
+- Recalculo da espera quando participantes deixam a sala.
+- Possibilidade de realizar várias sessões de estudo na mesma sala.
+- Encerramento da atividade atual sem apagar a sala.
+- Fechamento definitivo da sala pelo criador.
+- Página personalizada de erro **404** para o Firebase Hosting.
 
-## Canal de voz
+## Modos de atividade
 
-O Qlashh possui comunicação por voz diretamente dentro da sala.
+O QLashh possui dois formatos principais de atividade.
 
-Quando o canal de voz está habilitado nas configurações, os participantes podem permitir o uso do microfone e conversar sem precisar abrir outro aplicativo. A interface utiliza os próprios blocos da lista de jogadores para indicar e controlar o áudio.
+### Banco de questões
 
-Entre os recursos estão:
+O modo Banco de questões permite cadastrar perguntas diretamente no lobby.
 
-- microfone do próprio jogador;
-- indicação visual de quem está falando;
-- botão para mutar e desmutar o próprio microfone;
-- mute individual de outros participantes;
-- opção para deixar de ouvir todos os participantes de uma só vez;
-- cancelamento de eco;
-- supressão de ruído oferecida pelo navegador;
-- controle automático de ganho quando suportado;
-- filtro base para reduzir ruídos de baixa intensidade;
-- restauração da participação após reload sem transformar uma atualização da página em saída da sala.
+São suportadas:
 
-O áudio utiliza **WebRTC** para comunicação entre os navegadores. O banco é usado para a sinalização necessária à conexão; o áudio não é salvo como gravação.
+- questões de múltipla escolha;
+- questões discursivas;
+- enunciados com expressões matemáticas;
+- alternativas com conteúdo matemático;
+- respostas utilizando o editor matemático;
+- pontuação configurável;
+- tempo individual por questão.
 
-> Em redes muito restritivas, conexões WebRTC puramente ponto a ponto podem não ser estabelecidas entre todos os participantes. O projeto não depende de um servidor TURN pago.
+### Cadastro colaborativo
 
-## Banco de questões
+O criador pode ativar a opção **Permitir estudantes adicionarem questões**.
 
-O conteúdo das atividades é controlado pelo criador da sala.
+Quando essa configuração está **desativada**:
 
-### Múltipla escolha
+- apenas as questões cadastradas pelo criador participam da atividade;
+- a ordem utilizada é exatamente a ordem em que o criador cadastrou as questões.
 
-O criador pode escrever o enunciado, criar alternativas, marcar a correta e definir a pontuação quando esse recurso estiver habilitado. Campos matemáticos permitem utilizar frações, potências, raízes, símbolos e outras expressões.
+Quando está **ativada**:
 
-Durante a atividade, cada participante recebe sua própria sequência de questões. A correção das questões objetivas utiliza a alternativa marcada como correta.
+- estudantes também podem cadastrar suas próprias questões no lobby;
+- cada participante vê na pré-visualização somente as questões que ele próprio cadastrou;
+- as questões cadastradas pelos demais permanecem ocultas;
+- todas as questões válidas da sala são reunidas ao iniciar a atividade;
+- o conjunto é embaralhado **uma única vez**;
+- todos os jogadores recebem exatamente a **mesma sequência**.
 
-### Discursivas
+A antiga etapa de votação das questões antes do início da atividade não faz parte desse fluxo. A sessão começa diretamente utilizando a sequência definida para a sala.
 
-As respostas discursivas utilizam o editor matemático e podem ser avaliadas coletivamente ao final da etapa. Os integrantes visualizam as respostas da turma e podem votar em **Correta** ou **Incorreta**.
+## Pré-visualização das questões
+
+Ao cadastrar uma questão, ela aparece imediatamente em um bloco de pré-visualização no lobby.
+
+Essa visualização é pessoal. No modo colaborativo, um participante não consegue consultar antecipadamente as questões cadastradas por outros jogadores. Isso preserva a surpresa da atividade até que a sessão seja iniciada.
+
+## Editor e teclado matemático
+
+Os campos utilizados em enunciados, alternativas e respostas possuem suporte a entrada matemática.
+
+O editor permite trabalhar com elementos como:
+
+- frações;
+- potências;
+- raízes;
+- limites;
+- operadores;
+- símbolos gregos;
+- relações matemáticas;
+- expressões estruturadas.
+
+O teclado matemático e o teclado padrão utilizam o mesmo estado de entrada para evitar perda de foco, sobrescrita de conteúdo ou conflitos entre os dois métodos de digitação.
 
 ## Atividades em PDF
 
-O criador também pode utilizar uma atividade pronta em PDF.
+O modo PDF permite utilizar uma atividade pronta como documento da sessão.
 
-O fluxo é simples:
+O criador pode:
 
 1. selecionar um PDF de até 4 MB;
-2. informar a quantidade de respostas da atividade;
-3. salvar o conteúdo na sala;
-4. iniciar a sessão;
-5. cada jogador consulta o PDF e responde uma questão por vez;
-6. ao final, a turma pode avaliar as respostas dos demais participantes.
+2. visualizar o documento no próprio lobby antes da atividade;
+3. informar a quantidade de respostas esperadas;
+4. configurar o tempo quando desejado;
+5. salvar o conteúdo da sala;
+6. iniciar a atividade.
 
-Se o criador apenas alterar a quantidade de respostas sem trocar o arquivo, o PDF não precisa ser enviado novamente. Se selecionar outro arquivo, o conteúdo anterior é substituído.
+Durante a sessão, o PDF é apresentado em um visualizador próprio do QLashh.
 
-O visualizador é integrado ao layout do Qlashh e não utiliza a interface padrão de PDF do navegador.
+Depois que as respostas são concluídas, a área de avaliação não fica comprimida junto ao visualizador. As respostas são renderizadas em um **bloco independente abaixo da área principal**, utilizando toda a largura disponível da página para melhorar a leitura e a votação.
+
+## Avaliação coletiva de respostas
+
+Respostas discursivas e respostas de atividades em PDF podem passar por uma etapa de avaliação coletiva.
+
+Cada participante pode avaliar as respostas dos demais como:
+
+- **Correta**;
+- **Incorreta**.
+
+O participante não vota na própria resposta.
+
+Quando a pontuação está habilitada, respostas discursivas podem utilizar o resultado da votação coletiva para determinar a pontuação correspondente.
+
+## Configurações da sala
+
+O criador controla as principais regras da sessão através das configurações.
+
+Entre as opções disponíveis estão:
+
+| Configuração | Função |
+| --- | --- |
+| Formato da atividade | Alterna entre Banco de questões e Atividade em PDF |
+| Permitir estudantes adicionarem questões | Libera o cadastro colaborativo no modo Banco de questões |
+| Canal de voz | Permite ou bloqueia comunicação por áudio |
+| Convites da sala | Define quem pode copiar código e link |
+| Permitir entrada | Permite novos jogadores durante a atividade; ativado por padrão |
+| Tempo por questão | Define limite individual para questões do banco |
+| Pontuação | Ativa o sistema de pontos |
+| Tempo do PDF | Define limite de tempo quando utilizado no modo PDF |
+
+A opção de cadastro colaborativo aparece somente quando a sala utiliza o modo **Banco de questões**.
+
+## Canal de voz
+
+O QLashh possui comunicação por voz diretamente dentro da sala.
+
+Quando habilitado, os participantes podem utilizar o microfone sem precisar abrir outro aplicativo.
+
+Entre os recursos estão:
+
+- ativação e desativação do próprio microfone;
+- indicação visual de quem está falando;
+- mute individual de participantes;
+- opção para deixar de ouvir todos os participantes;
+- cancelamento de eco;
+- supressão de ruído oferecida pelo navegador;
+- controle automático de ganho quando suportado;
+- restauração da sessão de áudio após reload quando possível.
+
+O áudio utiliza **WebRTC** para a comunicação ponto a ponto. O Firebase Realtime Database é utilizado para a sinalização necessária às conexões; o áudio não é armazenado como gravação.
+
+> Redes corporativas, NATs ou firewalls muito restritivos podem impedir algumas conexões WebRTC ponto a ponto.
 
 ## Sessões de estudo
 
-A sala e a sessão de estudo são tratadas separadamente.
+A sala e a atividade atual são tratadas separadamente.
 
-Isso significa que terminar uma atividade **não fecha a sala**. Depois da conclusão, todos retornam ao lobby e o criador pode:
+Concluir ou encerrar uma atividade **não apaga a sala**. O criador pode voltar ao lobby e preparar outra sessão, mantendo a mesma sala para os participantes.
 
-- iniciar outra sessão com as mesmas configurações;
-- alterar tempos e pontuação;
+É possível:
+
+- reutilizar a sala;
 - trocar o modo da atividade;
-- editar o banco de questões;
+- cadastrar novas questões;
 - substituir o PDF;
-- alterar permissões da sala.
+- alterar permissões;
+- alterar tempo e pontuação;
+- iniciar uma nova sessão.
 
-Durante uma atividade, o criador também pode usar **Encerrar partida** para devolver todos ao lobby sem apagar a sala, as configurações ou o conteúdo preparado.
+O criador também pode encerrar a partida atual e devolver todos ao lobby sem excluir a sala.
 
 ## Persistência e presença
 
-O Qlashh diferencia **recarregar a página** de **sair da sala**.
+O QLashh diferencia recarregar a página de abandonar a sala.
 
-Ao atualizar o navegador, a participação é restaurada e o jogador volta ao ponto correspondente da sessão. O sistema preserva informações de progresso e rascunhos necessários para continuar a atividade.
+Ao atualizar o navegador, o sistema tenta restaurar:
 
-Já o botão **Sair da sala** representa uma saída real. Nesse caso, os dados daquele participante deixam de contar na atividade e as esperas dos demais jogadores são recalculadas considerando apenas quem continua na sala.
+- identificação do participante;
+- sala atual;
+- etapa da atividade;
+- progresso nas questões;
+- respostas e rascunhos necessários;
+- posição correspondente na sessão.
 
-## Permissões do criador
+Quando um estudante utiliza **Sair da sala**, a saída é tratada como definitiva para aquela participação. O jogador deixa de ser considerado nas contagens de conclusão e espera da atividade.
 
-O criador da sala possui controles adicionais para administrar a experiência:
+## Permissões
 
 | Ação | Criador | Participante |
 | --- | :---: | :---: |
-| Criar a sala | Sim | Não |
+| Criar sala | Sim | Não |
 | Alterar configurações | Sim | Não |
-| Cadastrar questões | Sim | Não |
+| Cadastrar questões | Sim | Conforme configuração |
+| Visualizar previamente questões próprias | Sim | Sim |
+| Visualizar previamente questões de outros | Não | Não |
 | Enviar ou substituir PDF | Sim | Não |
 | Iniciar atividade | Sim | Não |
-| Encerrar a partida e voltar ao lobby | Sim | Não |
+| Encerrar atividade e voltar ao lobby | Sim | Não |
 | Fechar definitivamente a sala | Sim | Não |
 | Responder atividades | Sim | Sim |
-| Participar das avaliações | Sim | Sim |
-| Sair da sala | — | Sim |
+| Avaliar respostas | Sim | Sim |
 | Compartilhar código/link | Sim | Conforme configuração |
-| Usar o canal de voz | Conforme configuração | Conforme configuração |
+| Usar canal de voz | Conforme configuração | Conforme configuração |
+| Sair voluntariamente da sala | — | Sim |
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    U[Jogadores] --> UI[Interface Qlashh]
-    UI --> AUTH[Autenticação]
-    UI <--> DB[Banco da sala]
+    U[Jogadores] --> UI[Interface QLashh]
+    UI --> AUTH[Firebase Authentication]
+    UI <--> DB[Firebase Realtime Database]
     UI <--> RTC[WebRTC P2P]
     UI --> PDF[PDF.js]
     UI --> MATH[MathLive]
     RTC -. sinalização .-> DB
 ```
 
-### Tecnologias utilizadas
+## Tecnologias utilizadas
 
-- **HTML5** para a estrutura das páginas.
-- **CSS3** para layout, identidade visual, responsividade e animações.
-- **JavaScript ES Modules** para toda a lógica da aplicação.
-- **Firebase Authentication** para autenticação do criador da sala.
-- **Firebase Realtime Database** para salas, presença, progresso, respostas, votos e sinalização do canal de voz.
-- **Firebase Hosting** para publicação da aplicação.
-- **WebRTC** para comunicação de voz ponto a ponto.
-- **Web Audio API** para processamento básico do áudio e efeitos sonoros.
-- **PDF.js** para o visualizador personalizado de documentos.
-- **MathLive** para entrada e renderização de expressões matemáticas.
+- **HTML5** — estrutura das páginas.
+- **CSS3** — layout, responsividade, identidade visual e animações.
+- **JavaScript ES Modules** — lógica da aplicação.
+- **Firebase Authentication** — autenticação Google.
+- **Firebase Realtime Database** — salas, jogadores, presença, questões, respostas, votos, progresso e sinalização WebRTC.
+- **Firebase Hosting** — hospedagem da aplicação.
+- **WebRTC** — comunicação de voz ponto a ponto.
+- **Web Audio API** — suporte ao processamento de áudio e efeitos sonoros.
+- **PDF.js** — renderização e navegação de documentos PDF.
+- **MathLive** — edição e renderização de expressões matemáticas.
 
-O projeto **não utiliza Firebase Storage**. O PDF da atividade é mantido nos dados da própria sala, respeitando o limite definido pela aplicação.
+O projeto **não utiliza Firebase Storage**. O PDF da atividade é armazenado dentro dos dados da própria sala, respeitando o limite definido pela aplicação.
 
-## Estrutura de arquivos
+## Estrutura do projeto
 
 ```text
-Qlashh/
+QLashh/
 ├── index.html
 ├── arena.html
+├── 404.html
 ├── README.md
 ├── LICENSE
 ├── firebase.json
 ├── database.rules.json
-├── .firebaserc.example
+├── .firebaserc
+├── .gitignore
 ├── assets/
 │   ├── qlash-logo.png
 │   ├── qlash-mascot.png
@@ -228,36 +321,51 @@ Qlashh/
     └── utils.js
 ```
 
+## Página 404
+
+O arquivo `404.html` é utilizado pelo **Firebase Hosting** como página personalizada para rotas inexistentes.
+
+Ele deve permanecer com exatamente esse nome na raiz pública do projeto:
+
+```text
+404.html
+```
+
 ## Executando localmente
 
-Como o projeto utiliza módulos JavaScript, não é recomendado abrir os arquivos HTML diretamente pelo `file://`.
+Como o projeto utiliza módulos JavaScript, não é recomendado abrir os arquivos diretamente pelo protocolo `file://`.
 
-Você pode iniciar um servidor local simples na raiz do projeto:
+Na raiz do projeto, utilize um servidor HTTP local, por exemplo:
 
 ```bash
 python -m http.server 8080
 ```
 
-Depois acesse:
+Depois abra:
 
 ```text
 http://localhost:8080
 ```
 
-Também é possível usar as ferramentas locais do Firebase.
+Também é possível executar o projeto através das ferramentas locais do Firebase.
 
 ## Configurando o Firebase
 
-Antes de publicar o projeto em outra conta Firebase:
+Para utilizar o projeto em outra conta Firebase:
 
 1. crie um projeto no Firebase;
-2. habilite **Authentication** com o provedor Google;
+2. habilite o provedor Google no **Firebase Authentication**;
 3. crie um **Realtime Database**;
-4. copie as informações do aplicativo Web para `js/firebase-config.js`;
-5. configure o projeto usado pelo Firebase CLI;
-6. publique as regras do banco e o Hosting.
+4. configure os dados do aplicativo Web em `js/firebase-config.js`;
+5. configure o projeto correspondente no `.firebaserc`;
+6. publique as regras do Realtime Database;
+7. publique o Firebase Hosting.
 
-O arquivo `.firebaserc.example` pode ser usado como referência para criar seu `.firebaserc` local.
+As regras de segurança utilizadas pela aplicação estão em:
+
+```text
+database.rules.json
+```
 
 ## Deploy
 
@@ -267,25 +375,30 @@ Com o Firebase CLI instalado e autenticado:
 firebase deploy --only hosting,database
 ```
 
-O site público do projeto está disponível em:
+O projeto está disponível em:
 
 **https://qlashh.web.app**
 
 ## Observações importantes
 
-- O acesso ao microfone depende da permissão do navegador e de uma origem segura, normalmente HTTPS.
-- O PDF deve respeitar o limite de 4 MB definido pela aplicação.
-- O canal de voz utiliza conexão ponto a ponto e pode ter limitações em redes corporativas, NATs ou firewalls muito restritivos.
 - A aplicação foi desenhada para salas pequenas, com até 10 participantes.
-- As regras do banco fazem parte da segurança do projeto e devem ser publicadas junto com alterações que dependam delas.
+- O uso do microfone exige permissão do navegador e uma origem segura, normalmente HTTPS.
+- PDFs devem respeitar o limite de 4 MB definido pela aplicação.
+- As regras do Realtime Database fazem parte da segurança do projeto e devem ser publicadas junto com alterações que dependam delas.
+- O Firebase Hosting serve automaticamente o `404.html` personalizado quando uma rota inexistente não corresponde a outro recurso configurado.
+- O comportamento de WebRTC pode variar conforme a rede utilizada pelos participantes.
 
 ## Identidade visual
 
-A interface do Qlashh utiliza azul e ciano como base para transmitir clareza e confiança, com amarelo como cor de contraste para ações e estados importantes. A identidade é complementada pelo mascote em formato de **Q**, associado à proposta de estudo e leitura.
+A interface utiliza principalmente tons de azul para transmitir clareza e confiança, combinados com amarelo em ações, ícones e elementos de destaque.
+
+A identidade do projeto também utiliza o mascote em formato de **Q**, associado à proposta de estudo, leitura e colaboração.
 
 ## Licença
 
-Este projeto é distribuído sob a **Licença MIT**. Consulte o arquivo [`LICENSE`](./LICENSE) para os termos completos.
+Este projeto é distribuído sob a **Licença MIT**.
+
+Consulte o arquivo [`LICENSE`](./LICENSE) para os termos completos.
 
 ---
 
