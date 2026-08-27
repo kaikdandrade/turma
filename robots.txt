@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://qlashh.web.app/sitemap.xml
