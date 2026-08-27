@@ -2,22 +2,17 @@
 <html lang="pt-BR">
 
 <head>
-  <meta name="google-adsense-account" content="ca-pub-4578037304455366">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#075BFF">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
-  <title>QLashh - Arena</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Baloo+2:wght@600;700;800&display=swap"
-    rel="stylesheet">
+  <title>QLashh — Arena de estudos</title>
+  <meta name="description" content="Arena do QLashh para criar ou entrar em salas de estudo multiplayer.">
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="https://qlashh.web.app/arena.html">
   <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=20260824-21">
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/arena.css">
 </head>
 
 <body class="arena-body">
@@ -26,8 +21,8 @@
 
   <header class="site-header arena-topbar">
     <div class="shell header-row">
-      <a class="brand-link arena-brand" href="./index.html" aria-label="Voltar para o início do Qlash">
-        <img class="brand-wordmark arena-wordmark" src="./assets/qlash-logo.png" alt="Qlash">
+      <a class="brand-link arena-brand" href="./index.html" aria-label="Voltar para o início do QLashh">
+        <img class="brand-wordmark arena-wordmark" src="./assets/qlash-logo.png" alt="QLashh">
       </a>
       <div id="authArea" class="auth-area"></div>
     </div>
@@ -136,6 +131,17 @@
       <section id="lobbyContentPanel" class="lobby-content-panel panel" hidden></section>
     </section>
   </main>
+
+  <footer class="site-footer arena-site-footer">
+    <div class="shell site-footer-row">
+      <p class="site-footer-copy">QLashh · Estudo colaborativo em tempo real.</p>
+      <nav class="site-footer-nav" aria-label="Links institucionais">
+        <a href="./index.html">Início</a>
+        <a href="./privacidade.html">Privacidade</a>
+        <a href="./termos.html">Termos de uso</a>
+      </nav>
+    </div>
+  </footer>
 
   <dialog id="settingsDialog" class="settings-dialog settings-dialog-wide">
     <form method="dialog" class="dialog-shell" id="settingsForm" autocomplete="off">
@@ -355,7 +361,7 @@
 
   <div id="roomClosedOverlay" class="room-closed-overlay" hidden role="alertdialog" aria-modal="true">
     <div class="room-closed-card">
-      <img src="./assets/qlash-mascot.png" alt="Qlashh" class="room-closed-mascot">
+      <img src="./assets/qlash-mascot.png" alt="QLashh" class="room-closed-mascot">
       <span class="kicker">SALA ENCERRADA</span>
       <h2>Esta sala foi fechada pelo criador.</h2>
       <p>Você foi removido da sala. Volte para a Arena para entrar em outra atividade.</p>
@@ -372,7 +378,7 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260824-21"></script>
+  <script type="module" src="./js/arena.js?v=20260826"></script>
 </body>
 
 </html>
