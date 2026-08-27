@@ -23,6 +23,7 @@
   <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=111" alt="JavaScript">
   <img src="https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=111" alt="Firebase">
+  <img src="https://img.shields.io/badge/Google%20AdSense-4285F4?style=flat-square&logo=googleadsense&logoColor=white" alt="Google AdSense">
   <img src="https://img.shields.io/badge/WebRTC-333333?style=flat-square&logo=webrtc&logoColor=white" alt="WebRTC">
   <img src="https://img.shields.io/badge/PDF.js-B30B00?style=flat-square&logo=adobeacrobatreader&logoColor=white" alt="PDF.js">
   <img src="https://img.shields.io/badge/MathLive-6C5CE7?style=flat-square" alt="MathLive">
@@ -279,6 +280,7 @@ flowchart LR
 - **Firebase Authentication** — autenticação Google.
 - **Firebase Realtime Database** — salas, jogadores, presença, questões, respostas, votos, progresso e sinalização WebRTC.
 - **Firebase Hosting** — hospedagem da aplicação.
+- **Google AdSense** — infraestrutura de monetização preparada para páginas públicas elegíveis.
 - **WebRTC** — comunicação de voz ponto a ponto.
 - **Web Audio API** — suporte ao processamento de áudio e efeitos sonoros.
 - **PDF.js** — renderização e navegação de documentos PDF.
@@ -293,6 +295,11 @@ QLashh/
 ├── index.html
 ├── arena.html
 ├── 404.html
+├── privacidade.html
+├── termos.html
+├── ads.txt
+├── robots.txt
+├── sitemap.xml
 ├── README.md
 ├── LICENSE
 ├── firebase.json
@@ -310,7 +317,12 @@ QLashh/
 │   ├── voice-headphones-on.png
 │   └── voice-headphones-muted.png
 ├── css/
-│   └── styles.css
+│   ├── style.css
+│   ├── index.css
+│   ├── arena.css
+│   ├── 404.css
+│   ├── privacidade.css
+│   └── termos.css
 └── js/
     ├── arena.js
     ├── firebase-config.js
@@ -320,6 +332,45 @@ QLashh/
     ├── pdf-viewer.js
     └── utils.js
 ```
+
+### Organização dos estilos
+
+O CSS é dividido por responsabilidade para evitar que cada página carregue estilos que não utiliza:
+
+- `css/style.css` contém somente a base compartilhada: variáveis, tipografia, fundo, botões, painéis, header, footer, foco, controles nativos e responsividade global;
+- `css/index.css` contém apenas a landing page;
+- `css/arena.css` contém apenas a Arena, lobby, atividade, PDF, voz, formulários e diálogos;
+- `css/404.css` contém apenas a página de erro;
+- `css/privacidade.css` e `css/termos.css` contêm os layouts das respectivas páginas institucionais.
+
+As fontes **Inter** e **Baloo 2** são importadas uma única vez pelo `style.css`, sem links do Google Fonts repetidos no `<head>` de cada HTML.
+
+## Google AdSense
+
+O projeto está preparado para integração com o **Google AdSense** usando o Publisher ID já configurado no site.
+
+- a página inicial contém a metatag de verificação `google-adsense-account`;
+- `ads.txt` fica na raiz pública e autoriza diretamente a conta Google do projeto;
+- `privacidade.html` descreve publicidade, cookies, identificadores e uso de dados por Google e terceiros;
+- `robots.txt` e `sitemap.xml` facilitam o rastreamento das páginas públicas;
+- a página inicial possui conteúdo institucional, recursos, explicação de funcionamento e perguntas frequentes;
+- Arena e página 404 não são tratadas como inventário publicitário principal.
+
+O arquivo `ads.txt` deve continuar acessível em:
+
+```text
+https://qlashh.web.app/ads.txt
+```
+
+A linha configurada é:
+
+```text
+google.com, pub-4578037304455366, DIRECT, f08c47fec0942fa0
+```
+
+Para publicidade em regiões onde consentimento é obrigatório, a configuração da **CMP** deve ser feita no próprio Google AdSense conforme as exigências aplicáveis. Ao adicionar blocos de anúncio, mantenha-os separados de botões, menus, alternativas, controles do PDF e demais elementos interativos para evitar cliques acidentais.
+
+> A preparação técnica e de conteúdo melhora a conformidade e a capacidade de rastreamento, mas a aprovação do site continua sendo uma decisão do Google AdSense.
 
 ## Página 404
 
@@ -386,6 +437,8 @@ O projeto está disponível em:
 - PDFs devem respeitar o limite de 4 MB definido pela aplicação.
 - As regras do Realtime Database fazem parte da segurança do projeto e devem ser publicadas junto com alterações que dependam delas.
 - O Firebase Hosting serve automaticamente o `404.html` personalizado quando uma rota inexistente não corresponde a outro recurso configurado.
+- `ads.txt`, `robots.txt`, `sitemap.xml`, `privacidade.html` e `termos.html` devem ser publicados junto com o site.
+- A metatag do Google AdSense permanece na página inicial para verificação; anúncios não devem ser posicionados de forma que se confundam com controles da Arena.
 - O comportamento de WebRTC pode variar conforme a rede utilizada pelos participantes.
 
 ## Identidade visual
