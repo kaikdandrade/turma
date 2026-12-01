@@ -1,10 +1,10 @@
 <p align="center">
   <a href="https://qlashh.web.app">
-    <img src="./assets/qlash-logo.png" alt="QLashh" width="310">
+    <img src="./assets/turma-logo.png" alt="Turma" width="310">
   </a>
 </p>
 
-<h1 align="center">QLashh</h1>
+<h1 align="center">Turma</h1>
 
 <p align="center">
   Uma plataforma de estudos multiplayer que transforma revisão, exercícios e atividades em uma experiência colaborativa e dinâmica.
@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://qlashh.web.app">
-    <img src="https://img.shields.io/badge/Acessar-qlashh.web.app-075BFF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acessar QLashh">
+    <img src="https://img.shields.io/badge/Acessar-qlashh.web.app-075BFF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acessar Turma">
   </a>
   <img src="https://img.shields.io/badge/jogadores-at%C3%A9%2010-F8C52C?style=for-the-badge" alt="Até 10 jogadores">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-22C55E?style=for-the-badge" alt="Licença MIT">
@@ -20,7 +20,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" alt="HTML5">
-  <img src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" alt="CSS3">
+  <img src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+  <img src="https://img.shields.io/badge/Heroicons-0B0449?style=flat-square" alt="Heroicons">
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=111" alt="JavaScript">
   <img src="https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=111" alt="Firebase">
   <img src="https://img.shields.io/badge/Google%20AdSense-4285F4?style=flat-square&logo=googleadsense&logoColor=white" alt="Google AdSense">
@@ -30,14 +31,14 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://qlashh.web.app">Abrir QLashh</a></strong>
+  <strong><a href="https://qlashh.web.app">Abrir Turma</a></strong>
 </p>
 
 ---
 
 ## Sobre o projeto
 
-O **QLashh** é uma plataforma web de estudo em grupo com dinâmica de gincana. Um usuário cria uma sala, configura a atividade e convida outros participantes para estudar em conjunto.
+A **Turma** é uma plataforma web de estudo em grupo com dinâmica de gincana. Um usuário cria uma sala, configura a atividade e convida outros participantes para estudar em conjunto.
 
 As atividades podem utilizar um **banco de questões** ou um **arquivo PDF**. A plataforma também possui pontuação, temporizadores, avaliação coletiva de respostas, canal de voz, persistência de sessão e recursos voltados para conteúdos matemáticos.
 
@@ -48,7 +49,8 @@ Tudo funciona diretamente no navegador, com uma interface pensada para desktop e
 - Salas multiplayer para **até 10 jogadores**.
 - Criação de sala vinculada à autenticação Google.
 - Entrada por apelido, código da sala ou link de convite.
-- Compartilhamento de código e link conforme permissão definida pelo criador.
+- Qualquer participante pode compartilhar o código e o link.
+- Turmas públicas ou privadas: nas privadas, só entra quem souber a senha (guardada apenas como hash SHA-256 e conferida pelas regras do Realtime Database).
 - Opção **Permitir entrada** ativada por padrão para novos jogadores durante a atividade.
 - Banco de questões com perguntas de **múltipla escolha** e **discursivas**.
 - Cadastro colaborativo opcional de questões pelos estudantes.
@@ -62,8 +64,8 @@ Tudo funciona diretamente no navegador, com uma interface pensada para desktop e
 - Visualizador próprio com navegação, zoom, ajuste de largura e tela cheia.
 - Respostas do PDF organizadas em um painel separado para avaliação coletiva.
 - Avaliação de respostas discursivas e do PDF com votos em **Correta** ou **Incorreta**.
-- Teclado matemático integrado aos campos de texto.
-- Sincronização entre teclado matemático e teclado padrão do dispositivo.
+- Editor de texto com fórmulas: texto comum pelo teclado do próprio dispositivo e fórmulas inline.
+- Teclado matemático próprio, fixo na parte de baixo da tela, que funciona em computador, celular e tablet.
 - Canal de voz integrado utilizando WebRTC.
 - Lista de jogadores com pontuação e posição.
 - Contagem regressiva antes do início das atividades.
@@ -74,11 +76,11 @@ Tudo funciona diretamente no navegador, com uma interface pensada para desktop e
 - Possibilidade de realizar várias sessões de estudo na mesma sala.
 - Encerramento da atividade atual sem apagar a sala.
 - Fechamento definitivo da sala pelo criador.
-- Página personalizada de erro **404** para o Firebase Hosting.
+- Rotas inexistentes levam o usuário de volta à página inicial.
 
 ## Modos de atividade
 
-O QLashh possui dois formatos principais de atividade.
+A Turma possui dois formatos principais de atividade.
 
 ### Banco de questões
 
@@ -135,7 +137,14 @@ O editor permite trabalhar com elementos como:
 - relações matemáticas;
 - expressões estruturadas.
 
-O teclado matemático e o teclado padrão utilizam o mesmo estado de entrada para evitar perda de foco, sobrescrita de conteúdo ou conflitos entre os dois métodos de digitação.
+O texto comum é digitado com o teclado nativo do dispositivo (acentos, ditado e autocorreção funcionam normalmente). As fórmulas são blocos inline editados com o teclado matemático da Turma, que tem abas **Básico**, **Relações**, **Funções**, **Cálculo** e **Grego**.
+
+- **∑ Fórmula** ou **Ctrl+M** insere uma fórmula na posição do cursor;
+- **⌨ Teclado** deixa o teclado matemático aberto enquanto se escreve o texto;
+- **Enter**, **Esc** ou as setas saem da fórmula e voltam ao texto;
+- em celulares o teclado matemático fica posicionado acima do teclado nativo.
+
+Os valores são salvos como texto com as fórmulas entre `$...$` (LaTeX). Um `$` digitado no texto é guardado como `\$`, então valores como "R$ 10" continuam funcionando. A implementação fica em `js/rich-editor.js`.
 
 ## Atividades em PDF
 
@@ -150,7 +159,7 @@ O criador pode:
 5. salvar o conteúdo da sala;
 6. iniciar a atividade.
 
-Durante a sessão, o PDF é apresentado em um visualizador próprio do QLashh.
+Durante a sessão, o PDF é apresentado em um visualizador próprio da Turma.
 
 Depois que as respostas são concluídas, a área de avaliação não fica comprimida junto ao visualizador. As respostas são renderizadas em um **bloco independente abaixo da área principal**, utilizando toda a largura disponível da página para melhorar a leitura e a votação.
 
@@ -178,7 +187,7 @@ Entre as opções disponíveis estão:
 | Formato da atividade | Alterna entre Banco de questões e Atividade em PDF |
 | Permitir estudantes adicionarem questões | Libera o cadastro colaborativo no modo Banco de questões |
 | Canal de voz | Permite ou bloqueia comunicação por áudio |
-| Convites da sala | Define quem pode copiar código e link |
+| Acesso à turma | Pública ou privada com senha |
 | Permitir entrada | Permite novos jogadores durante a atividade; ativado por padrão |
 | Tempo por questão | Define limite individual para questões do banco |
 | Pontuação | Ativa o sistema de pontos |
@@ -188,7 +197,7 @@ A opção de cadastro colaborativo aparece somente quando a sala utiliza o modo 
 
 ## Canal de voz
 
-O QLashh possui comunicação por voz diretamente dentro da sala.
+A Turma possui comunicação por voz diretamente dentro da sala.
 
 Quando habilitado, os participantes podem utilizar o microfone sem precisar abrir outro aplicativo.
 
@@ -227,7 +236,7 @@ O criador também pode encerrar a partida atual e devolver todos ao lobby sem ex
 
 ## Persistência e presença
 
-O QLashh diferencia recarregar a página de abandonar a sala.
+A Turma diferencia recarregar a página de abandonar a sala.
 
 Ao atualizar o navegador, o sistema tenta restaurar:
 
@@ -263,7 +272,7 @@ Quando um estudante utiliza **Sair da sala**, a saída é tratada como definitiv
 
 ```mermaid
 flowchart LR
-    U[Jogadores] --> UI[Interface QLashh]
+    U[Jogadores] --> UI[Interface da Turma]
     UI --> AUTH[Firebase Authentication]
     UI <--> DB[Firebase Realtime Database]
     UI <--> RTC[WebRTC P2P]
@@ -275,7 +284,8 @@ flowchart LR
 ## Tecnologias utilizadas
 
 - **HTML5** — estrutura das páginas.
-- **CSS3** — layout, responsividade, identidade visual e animações.
+- **Tailwind CSS (CDN)** — layout, responsividade, identidade visual e animações.
+- **Heroicons (CDN)** — ícones da interface.
 - **JavaScript ES Modules** — lógica da aplicação.
 - **Firebase Authentication** — autenticação Google.
 - **Firebase Realtime Database** — salas, jogadores, presença, questões, respostas, votos, progresso e sinalização WebRTC.
@@ -291,10 +301,9 @@ O projeto **não utiliza Firebase Storage**. O PDF da atividade é armazenado de
 ## Estrutura do projeto
 
 ```text
-QLashh/
+Turma/
 ├── index.html
 ├── arena.html
-├── 404.html
 ├── privacidade.html
 ├── termos.html
 ├── ads.txt
@@ -307,43 +316,43 @@ QLashh/
 ├── .firebaserc
 ├── .gitignore
 ├── assets/
-│   ├── qlash-logo.png
-│   ├── qlash-mascot.png
-│   ├── google-g-logo.png
-│   ├── room-code-eye.png
-│   ├── voice-mic-idle.png
-│   ├── voice-mic-speaking.png
-│   ├── voice-mic-muted.png
-│   ├── voice-headphones-on.png
-│   └── voice-headphones-muted.png
+│   ├── turma-logo.png
+│   └── turma-mascot.png
 ├── css/
-│   ├── style.css
-│   ├── index.css
-│   ├── arena.css
-│   ├── 404.css
-│   ├── privacidade.css
-│   └── termos.css
+│   └── style.css
 └── js/
     ├── arena.js
+    ├── index.js
+    ├── icons.js
+    ├── tailwind-config.js
     ├── firebase-config.js
     ├── firebase-service.js
     ├── room-service.js
     ├── voice-service.js
     ├── pdf-viewer.js
+    ├── rich-editor.js
     └── utils.js
 ```
 
 ### Organização dos estilos
 
-O CSS é dividido por responsabilidade para evitar que cada página carregue estilos que não utiliza:
+O visual é feito com **Tailwind CSS via CDN** (`https://cdn.tailwindcss.com`), sem etapa de build:
 
-- `css/style.css` contém somente a base compartilhada: variáveis, tipografia, fundo, botões, painéis, header, footer, foco, controles nativos e responsividade global;
-- `css/index.css` contém apenas a landing page;
-- `css/arena.css` contém apenas a Arena, lobby, atividade, PDF, voz, formulários e diálogos;
-- `css/404.css` contém apenas a página de erro;
-- `css/privacidade.css` e `css/termos.css` contêm os layouts das respectivas páginas institucionais.
+- `js/tailwind-config.js` define a identidade visual compartilhada: cores da logo (`navy`, `royal`, `cyan`, `sun`), fontes **Baloo 2** e **Inter**, sombras e animações. Ele é carregado logo após o script do Tailwind em todas as páginas;
+- a página inicial, a Privacidade e os Termos usam classes utilitárias direto no HTML;
+- a Arena usa classes de componente (`.btn`, `.panel`, `.player-row`…) definidas com `@apply` no bloco `<style type="text/tailwindcss">` do `arena.html`, porque boa parte do HTML é gerada pelo `arena.js`;
+- `css/style.css` guarda só o que o Tailwind não cobre: máscara dos ícones, animação de revelar no scroll, fundo dos diálogos, partes internas do MathLive e espaço do teclado matemático.
 
-As fontes **Inter** e **Baloo 2** são importadas uma única vez pelo `style.css`, sem links do Google Fonts repetidos no `<head>` de cada HTML.
+Os ícones são **Heroicons** carregados do jsDelivr. No HTML: `<span data-hi="academic-cap" class="h-5 w-5"></span>`; no JavaScript: `icon("academic-cap")` de `js/icons.js`. O ícone herda a cor do texto.
+
+### Identidade visual
+
+| Cor | Hex | Uso |
+| --- | --- | --- |
+| Navy | `#0b0449` | textos, contornos e sombras "de jogo" |
+| Royal | `#0d36ff` / `#0662ff` | ações secundárias, destaques |
+| Ciano | `#2cf2f9` | brilhos e degradês |
+| Amarelo/laranja | `#fdc80a` → `#ff9a1f` | botões principais e chamadas de atenção |
 
 ## Google AdSense
 
@@ -354,7 +363,7 @@ O projeto está preparado para integração com o **Google AdSense** usando o Pu
 - `privacidade.html` descreve publicidade, cookies, identificadores e uso de dados por Google e terceiros;
 - `robots.txt` e `sitemap.xml` facilitam o rastreamento das páginas públicas;
 - a página inicial possui conteúdo institucional, recursos, explicação de funcionamento e perguntas frequentes;
-- Arena e página 404 não são tratadas como inventário publicitário principal.
+- A Arena não é tratada como inventário publicitário principal.
 
 O arquivo `ads.txt` deve continuar acessível em:
 
@@ -372,15 +381,9 @@ Para publicidade em regiões onde consentimento é obrigatório, a configuraçã
 
 > A preparação técnica e de conteúdo melhora a conformidade e a capacidade de rastreamento, mas a aprovação do site continua sendo uma decisão do Google AdSense.
 
-## Página 404
+## Rotas inexistentes
 
-O arquivo `404.html` é utilizado pelo **Firebase Hosting** como página personalizada para rotas inexistentes.
-
-Ele deve permanecer com exatamente esse nome na raiz pública do projeto:
-
-```text
-404.html
-```
+Não há página 404. O `firebase.json` possui um *rewrite* que serve o `index.html` para qualquer rota que não corresponda a um arquivo existente, e a página inicial corrige a URL para `/`.
 
 ## Executando localmente
 
@@ -436,7 +439,7 @@ O projeto está disponível em:
 - O uso do microfone exige permissão do navegador e uma origem segura, normalmente HTTPS.
 - PDFs devem respeitar o limite de 4 MB definido pela aplicação.
 - As regras do Realtime Database fazem parte da segurança do projeto e devem ser publicadas junto com alterações que dependam delas.
-- O Firebase Hosting serve automaticamente o `404.html` personalizado quando uma rota inexistente não corresponde a outro recurso configurado.
+- Rotas inexistentes são redirecionadas para a página inicial pelo *rewrite* do `firebase.json`.
 - `ads.txt`, `robots.txt`, `sitemap.xml`, `privacidade.html` e `termos.html` devem ser publicados junto com o site.
 - A metatag do Google AdSense permanece na página inicial para verificação; anúncios não devem ser posicionados de forma que se confundam com controles da Arena.
 - O comportamento de WebRTC pode variar conforme a rede utilizada pelos participantes.
@@ -456,7 +459,7 @@ Consulte o arquivo [`LICENSE`](./LICENSE) para os termos completos.
 ---
 
 <p align="center">
-  <strong>QLashh</strong><br>
+  <strong>Turma</strong><br>
   Estude em equipe. Jogue para aprender.<br><br>
   <a href="https://qlashh.web.app">qlashh.web.app</a>
 </p>
