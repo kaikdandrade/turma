@@ -13,6 +13,8 @@ import {
   createRoom,
   roomExists,
   joinPlayer,
+  getRoomAccessInfo,
+  setRoomAccess,
   clearPresenceListener,
   leaveRoom,
   closeRoom,
@@ -47,6 +49,8 @@ import {
 } from "./room-service.js";
 import { QlashVoiceChat } from "./voice-service.js";
 import { QlashPdfViewer } from "./pdf-viewer.js";
+import { createRichEditor, richDisplayHtml } from "./rich-editor.js";
+import { icon } from "./icons.js";
 import {
   LETTERS,
   escapeHtml,
@@ -200,12 +204,13 @@ function toast(message, type = "") {
 function setBusy(button, busy, text = "Processando...") {
   if (!button) return;
   if (busy) {
-    if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
+    // Guarda o HTML (não só o texto) para não perder ícones ao restaurar.
+    if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
     button.textContent = text;
     button.disabled = true;
   } else {
-    button.textContent = button.dataset.originalText || button.textContent;
-    delete button.dataset.originalText;
+    if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
+    delete button.dataset.originalHtml;
     button.disabled = false;
   }
 }
@@ -280,113 +285,13 @@ function clearQuestionDraft(qid) {
   localStorage.removeItem(questionDraftStorageKey(state.roomCode, state.playerId, qid));
 }
 
-function syncSharedMathKeyboard(field) {
-  // O MathLive usa uma única instância de teclado virtual para todos os math-fields.
-  // Mantemos as abas alfabética e matemáticas no mesmo teclado para que digitação
-  // física/padrão e teclado matemático atualizem exatamente o mesmo valor.
-  const keyboard = globalThis.mathVirtualKeyboard;
-  if (!keyboard) return;
-  try { keyboard.layouts = ["alphabetic", "numeric", "symbols", "greek"]; } catch {}
-  try { keyboard.alphabeticLayout = "qwerty"; } catch {}
-  try { field?.setAttribute?.("math-virtual-keyboard-policy", "auto"); } catch {}
-}
-
-function configureMathField(field, { initialValue = "", onChange = () => {}, onLineBreak = null } = {}) {
-  if (!field) return;
-  field.setAttribute("smart-mode", "");
-  field.setAttribute("math-virtual-keyboard-policy", "auto");
-  field.value = initialValue || "";
-
-  let lineBreakHandled = false;
-  const emitValue = () => onChange(String(field.value || ""));
-  const handleLineBreak = () => {
-    if (typeof onLineBreak === "function") onLineBreak();
-    else {
-      try { field.executeCommand(["insert", "\\\\"]); } catch { try { field.insert("\\\\"); } catch {} }
-    }
-    emitValue();
-  };
-
-  field.addEventListener("focusin", () => syncSharedMathKeyboard(field));
-  field.addEventListener("keydown", (event) => {
-    // Shift+Enter é tratado apenas como comando de nova linha; demais teclas físicas
-    // continuam totalmente nas mãos do MathLive, evitando cancelar o teclado padrão.
-    if (event.key === "Enter" && event.shiftKey) {
-      event.preventDefault();
-      lineBreakHandled = true;
-      handleLineBreak();
-      setTimeout(() => { lineBreakHandled = false; }, 0);
-    }
-  }, { capture: true });
-
-  field.addEventListener("beforeinput", (event) => {
-    // Em dispositivos móveis, o Return do teclado unificado chega como insertLineBreak.
-    if (event.inputType === "insertLineBreak" && !lineBreakHandled) {
-      event.preventDefault();
-      handleLineBreak();
-    }
-  });
-  field.addEventListener("input", emitValue);
-  field.addEventListener("change", emitValue);
-  syncSharedMathKeyboard(field);
-}
-
-function createMathAnswerEditor(container, { initialValue = "", onChange = () => {} } = {}) {
-  if (!container) return null;
-  container.innerHTML = "";
-  const initialLines = String(initialValue || "").split("\n");
-  if (!initialLines.length) initialLines.push("");
-
-  const getFields = () => $$("math-field", container);
-  const getValue = () => getFields().map((field) => String(field.value || "").trim()).join("\n");
-  const emitChange = () => onChange(getValue());
-
-  const insertLineAfter = (field) => {
-    const next = document.createElement("math-field");
-    next.className = "math-answer-line";
-    field.insertAdjacentElement("afterend", next);
-    bindField(next, "");
-    emitChange();
-    setTimeout(() => next.focus(), 0);
-  };
-
-  const bindField = (field, value) => {
-    configureMathField(field, {
-      initialValue: value,
-      onChange: emitChange,
-      onLineBreak: () => insertLineAfter(field)
-    });
-    field.addEventListener("keydown", (event) => {
-      if (event.key === "Backspace" && !String(field.value || "").trim() && getFields().length > 1) {
-        const fields = getFields();
-        const index = fields.indexOf(field);
-        if (index > 0) {
-          event.preventDefault();
-          const previous = fields[index - 1];
-          field.remove();
-          emitChange();
-          previous.focus();
-        }
-      }
-    }, { capture: true });
-  };
-
-  initialLines.forEach((value) => {
-    const field = document.createElement("math-field");
-    field.className = "math-answer-line";
-    container.appendChild(field);
-    bindField(field, value);
-  });
-
-  return {
-    getValue,
-    focus() { getFields()[0]?.focus(); }
-  };
+function createMathAnswerEditor(container, { initialValue = "", onChange = () => {}, multiline = true, placeholder = "" } = {}) {
+  // Texto com o teclado nativo do dispositivo + fórmulas com o teclado matemático da Turma.
+  return createRichEditor(container, { initialValue, onChange, multiline, placeholder });
 }
 
 function mathDisplayHtml(value, className = "") {
-  const content = escapeHtml(String(value ?? ""));
-  return `<math-field read-only tabindex="-1" class="math-display ${className}" math-virtual-keyboard-policy="manual">${content}</math-field>`;
+  return richDisplayHtml(value, className);
 }
 
 function getOrCreateGuestId() {
@@ -400,7 +305,7 @@ function getOrCreateGuestId() {
 function getStoredRoomPlayerId(code) { return localStorage.getItem(roomPlayerStorageKey(code)) || ""; }
 function resolvePlayerId() { return isGoogleUser(state.user) ? state.user.uid : getOrCreateGuestId(); }
 function isOwner() { return Boolean(state.meta && state.playerId === state.meta.ownerPlayerId); }
-function canInviteFromRoom() { return Boolean(isOwner() || state.meta?.allowParticipantInvites !== false); }
+function canInviteFromRoom() { return true; }
 function onlinePlayers() { return Object.entries(state.players); }
 
 function inviteCodeFromUrl() {
@@ -429,17 +334,17 @@ function renderAuth() {
   if (!isGoogleUser(state.user)) {
     authArea.innerHTML = `
       <button class="btn btn-google google-button google-button-compact" data-google-login type="button">
-        <img class="google-g" src="./assets/google-g-logo.png" alt="">
+        <svg class="google-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
         <span>Entrar com Google</span>
       </button>`;
     $("#entryGoogleArea").innerHTML = `
       <div class="entry-google-card-v11">
         <div class="entry-google-card-copy">
-          <strong>Quer criar uma sala?</strong>
-          <span>O login com Google é necessário somente para criar e administrar uma sala.</span>
+          <strong>Quer criar uma turma?</strong>
+          <span>O login com Google é necessário somente para criar e administrar uma turma.</span>
         </div>
         <button class="btn btn-google google-button" data-google-login type="button">
-          <img class="google-g" src="./assets/google-g-logo.png" alt="">
+          <svg class="google-g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
           <span>Entrar com Google</span>
         </button>
       </div>`;
@@ -453,7 +358,7 @@ function renderAuth() {
       </div>`;
     $("#entryGoogleArea").innerHTML = "";
     $("#logoutButton")?.addEventListener("click", async () => {
-      if (state.roomCode) return toast("Saia da sala antes de desconectar.", "error");
+      if (state.roomCode) return toast("Saia da turma antes de desconectar.", "error");
       await signOut(auth);
     });
   }
@@ -474,21 +379,39 @@ function updateCreateTabState() {
   const button = $('[data-home-tab="create"]');
   if (!button) return;
   button.classList.toggle("locked", !isGoogleUser(state.user));
+  if (button.classList.contains("active")) setHomeBubble("create");
 }
 
 function bindHomeTabs() {
   $$('[data-home-tab]').forEach((button) => button.addEventListener("click", () => {
-    if (button.dataset.homeTab === "create" && !isGoogleUser(state.user)) {
-      toast("Apenas usuários cadastrados podem criar salas.", "error");
-      return;
-    }
+    // Sem login, a aba "Criar turma" mostra o cartão de login com Google no lugar do formulário.
     $$('[data-home-tab]').forEach((item) => item.classList.toggle("active", item === button));
+    setHomeBubble(button.dataset.homeTab);
     $("#joinPanel").classList.toggle("active", button.dataset.homeTab === "join");
     $("#createPanel").classList.toggle("active", button.dataset.homeTab === "create");
   }));
 }
+const HOME_BUBBLES = {
+  join: "Cola o código que te mandaram que eu te levo pra turma!",
+  invite: "Achei seu convite! Só falta escolher um apelido.",
+  create: "Dá um nome pra turma e chama a galera. Eu cuido do resto!",
+  createLogin: "Pra criar turma, entra com o Google rapidinho. Pra jogar, nem precisa!"
+};
+function setHomeBubble(mode) {
+  const bubble = $("#homeBubble");
+  if (!bubble) return;
+  let key = mode;
+  if (mode === "create" && !isGoogleUser(state.user)) key = "createLogin";
+  if (mode === "join" && !$("#joinCodeInviteCard")?.hidden) key = "invite";
+  if (bubble.textContent === HOME_BUBBLES[key]) return;
+  bubble.textContent = HOME_BUBBLES[key];
+  bubble.classList.remove("animate-pop");
+  void bubble.offsetWidth;
+  bubble.classList.add("animate-pop");
+}
 function activateJoinTab() {
   $$('[data-home-tab]').forEach((item) => item.classList.toggle("active", item.dataset.homeTab === "join"));
+  setHomeBubble("join");
   $("#joinPanel").classList.add("active");
   $("#createPanel").classList.remove("active");
 }
@@ -519,7 +442,8 @@ function applyInviteMode() {
     input.readOnly = false;
     input.required = true;
     input.value = normalizeCode(input.value || "");
-    $("#joinPanelTitle").textContent = "Use o código da sala";
+    $("#joinPanelTitle").textContent = "Use o código da turma";
+    if ($("#joinPanel")?.classList.contains("active")) setHomeBubble("join");
     return;
   }
 
@@ -533,6 +457,8 @@ function applyInviteMode() {
   inviteValue.textContent = code;
   inviteCard.hidden = false;
   $("#joinPanelTitle").textContent = "Entrar por convite";
+  refreshJoinPasswordField(code);
+  setHomeBubble("join");
   setTimeout(() => $("#joinNickname")?.focus(), 60);
 }
 
@@ -544,7 +470,7 @@ async function showHome({ leave = false } = {}) {
     try {
       await leaveRoom(previousCode, previousPlayerId);
     } catch (error) {
-      toast(error.message || "Não foi possível sair da sala. Tente novamente.", "error");
+      toast(error.message || "Não foi possível sair da turma. Tente novamente.", "error");
       return false;
     }
     clearStoredRoomState(previousCode, previousPlayerId);
@@ -802,7 +728,7 @@ function scheduleAutomaticLobbyReturn() {
   const delay = Math.max(0, target - (Date.now() + state.serverOffset));
   state.returnLobbyTimer = setTimeout(async () => {
     try { await returnRoomToLobby(state.roomCode); }
-    catch (error) { console.warn("Não foi possível retornar a sala ao lobby automaticamente.", error); }
+    catch (error) { console.warn("Não foi possível retornar a turma ao lobby automaticamente.", error); }
   }, delay + 80);
 }
 
@@ -835,54 +761,30 @@ async function ensureAutomaticVoice({ force = false, notify = true } = {}) {
   }
 }
 
-function renderPlayers() {
-  const players = orderedPlayers();
-  $("#playerCountLabel").textContent = `${players.length}/10`;
+const AVATAR_COLORS = ["bg-royal text-white", "bg-sun text-navy", "bg-navy text-white", "bg-emerald-500 text-white", "bg-rose-500 text-white", "bg-violet-500 text-white", "bg-sun-500 text-navy", "bg-sky-500 text-white"];
+function avatarColor(id = "") {
+  let hash = 0;
+  for (const ch of String(id)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function renderVoiceBar() {
+  const bar = $("#voiceBar");
+  if (!bar) return;
   const voiceAllowed = state.meta?.voiceEnabled !== false;
-  const voiceParticipants = state.voice.participants || {};
-  const remoteMuted = state.voice.remoteMuted instanceof Set ? state.voice.remoteMuted : new Set();
-  const masterMuted = Boolean(state.voice.masterMuted);
-
-  playerList.innerHTML = players.map((p, i) => {
-    const isMe = p.id === state.playerId;
-    const inVoice = Boolean(voiceParticipants[p.id]);
-    const remoteMicOff = inVoice && voiceParticipants[p.id]?.micEnabled === false;
-    const ownMicOff = isMe && (!state.voice.active || !state.voice.micEnabled);
-    const micOff = isMe ? ownMicOff : remoteMicOff;
-    const isSpeaking = voiceAllowed && !micOff && Boolean(state.voiceSpeaking[p.id]);
-    const mutedByMe = !isMe && remoteMuted.has(p.id);
-    const micIcon = (micOff || mutedByMe || (!isMe && !inVoice))
-      ? "./assets/voice-mic-muted.png"
-      : (isSpeaking ? "./assets/voice-mic-speaking.png" : "./assets/voice-mic-idle.png");
-
-    let audioControls = "";
-    if (voiceAllowed && isMe) {
-      const micTitle = !state.voice.active
-        ? "Ativar microfone"
-        : (state.voice.micEnabled ? "Desligar microfone" : "Ligar microfone");
-      audioControls += `<button class="voice-icon-button own-mic-button ${micOff ? "muted" : ""}" type="button" data-own-mic aria-label="${micTitle}" title="${micTitle}"><img src="${micIcon}" alt=""></button>`;
-      audioControls += `<button id="masterListenButton" class="voice-icon-button master-listen-button ${masterMuted ? "muted" : ""}" type="button" ${state.voice.active ? "" : "disabled"} aria-label="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}" title="${masterMuted ? "Voltar a ouvir todos" : "Parar de ouvir todos"}"><img src="${masterMuted ? "./assets/voice-headphones-muted.png" : "./assets/voice-headphones-on.png"}" alt=""></button>`;
-    } else if (voiceAllowed && !isMe && inVoice) {
-      const title = mutedByMe ? "Voltar a ouvir este jogador" : "Mutar este jogador";
-      audioControls += `<button class="voice-icon-button ${mutedByMe ? "muted" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-label="${title}" title="${title}"><img src="${micIcon}" alt=""></button>`;
-    }
-
-    return `
-      <div class="player-row ${isMe ? "highlight" : ""} ${isSpeaking ? "voice-speaking" : ""}" data-player-id="${escapeHtml(p.id)}">
-        <div class="player-leading">
-          <span class="player-position">${i + 1}º</span>
-          <div class="player-meta">
-            <div class="player-name">${escapeHtml(p.nickname || "Jogador")}${isMe ? " (você)" : ""}</div>
-          </div>
-        </div>
-        <div class="player-trailing">
-          ${audioControls}
-          <div class="player-score">${state.meta?.scoringEnabled ? `${p.score} pts` : ""}</div>
-        </div>
-      </div>`;
-  }).join("") || '<div class="empty-note">Nenhum jogador na sala.</div>';
-
-  $("[data-own-mic]", playerList)?.addEventListener("click", async () => {
+  bar.hidden = !voiceAllowed;
+  if (!voiceAllowed) { bar.innerHTML = ""; return; }
+  if (!state.voice.active) {
+    bar.innerHTML = `<button class="voice-join" type="button" data-own-mic>${icon("phone", "h-4 w-4")}Entrar na voz</button>`;
+  } else {
+    const micOn = Boolean(state.voice.micEnabled);
+    const listening = !state.voice.masterMuted;
+    bar.innerHTML = `
+      <div class="voice-info"><span class="voice-dot"></span><span>Voz conectada</span></div>
+      <button class="voice-btn ${micOn ? "" : "off"}" type="button" data-own-mic aria-pressed="${micOn}" aria-label="${micOn ? "Desligar microfone" : "Ligar microfone"}" title="${micOn ? "Desligar microfone" : "Ligar microfone"}">${icon("microphone", micOn ? "" : "hi-slash")}</button>
+      <button id="masterListenButton" class="voice-btn ${listening ? "" : "off"}" type="button" aria-pressed="${listening}" aria-label="${listening ? "Parar de ouvir todos" : "Voltar a ouvir todos"}" title="${listening ? "Parar de ouvir todos" : "Voltar a ouvir todos"}">${icon(listening ? "speaker-wave" : "speaker-x-mark")}</button>`;
+  }
+  $("[data-own-mic]", bar)?.addEventListener("click", async () => {
     if (!state.voice.active) {
       const joined = await ensureAutomaticVoice({ force: true, notify: true });
       if (joined) toast("Microfone conectado.", "success");
@@ -891,24 +793,65 @@ function renderPlayers() {
     const enabled = voiceChat.toggleMic();
     toast(enabled ? "Microfone ligado." : "Microfone desligado.");
   });
-
-  $$('[data-voice-peer]', playerList).forEach((button) => button.addEventListener("click", () => {
-    const remoteId = button.dataset.voicePeer;
-    const muted = voiceChat.toggleRemoteMuted(remoteId);
-    const nickname = state.players[remoteId]?.nickname || "Jogador";
-    toast(muted ? `${nickname} foi mutado para você.` : `${nickname} voltou a ser ouvido.`);
-  }));
-
   $("#masterListenButton")?.addEventListener("click", () => {
     const muted = voiceChat.toggleMasterMuted();
     toast(muted ? "Você parou de ouvir todos os jogadores." : "Você voltou a ouvir todos os jogadores.");
   });
 }
 
+function renderPlayers() {
+  const players = orderedPlayers();
+  $("#playerCountLabel").textContent = `${players.length}/10`;
+  const voiceAllowed = state.meta?.voiceEnabled !== false;
+  const voiceParticipants = state.voice.participants || {};
+  const remoteMuted = state.voice.remoteMuted instanceof Set ? state.voice.remoteMuted : new Set();
+  const scoring = state.meta?.scoringEnabled && state.meta?.phase !== "lobby";
+  renderVoiceBar();
+
+  playerList.innerHTML = players.map((p) => {
+    const isMe = p.id === state.playerId;
+    const isRoomOwner = p.id === String(state.meta?.ownerPlayerId || "");
+    const inVoice = isMe ? Boolean(state.voice.active) : Boolean(voiceParticipants[p.id]);
+    const micOff = isMe ? (!state.voice.active || !state.voice.micEnabled) : (inVoice && voiceParticipants[p.id]?.micEnabled === false);
+    const isSpeaking = voiceAllowed && inVoice && !micOff && Boolean(state.voiceSpeaking[p.id]);
+    const mutedByMe = !isMe && remoteMuted.has(p.id);
+    const name = escapeHtml(p.nickname || "Jogador");
+
+    // Um único indicador de voz à direita: para os outros ele é o botão de silenciar.
+    let voice = "";
+    if (voiceAllowed && inVoice) {
+      if (isMe) {
+        voice = `<span class="player-voice ${micOff ? "off" : ""}" title="${micOff ? "Seu microfone está desligado" : "Seu microfone está ligado"}">${icon("microphone", micOff ? "hi-slash" : "")}</span>`;
+      } else {
+        const title = mutedByMe ? `Voltar a ouvir ${name}` : `Silenciar ${name} só para você`;
+        voice = `<button class="player-voice ${mutedByMe ? "muted" : micOff ? "off" : ""}" type="button" data-voice-peer="${escapeHtml(p.id)}" aria-pressed="${mutedByMe}" aria-label="${title}" title="${title}">${icon(mutedByMe ? "speaker-x-mark" : "microphone", !mutedByMe && micOff ? "hi-slash" : "")}</button>`;
+      }
+    }
+
+    return `
+      <div class="player-row ${isMe ? "is-me" : ""} ${isSpeaking ? "voice-speaking" : ""}" data-player-id="${escapeHtml(p.id)}">
+        <span class="player-avatar ${avatarColor(p.id)}">${name.charAt(0).toUpperCase()}</span>
+        <span class="player-name">${name}</span>
+        ${isRoomOwner ? `<span class="player-owner" title="Criador da turma">${icon("solid/star")}</span>` : ""}
+        ${isMe ? '<span class="player-you">você</span>' : ""}
+        <span class="player-spacer"></span>
+        ${scoring ? `<span class="player-score">${p.score}</span>` : ""}
+        ${voice}
+      </div>`;
+  }).join("") || '<div class="empty-note">Nenhum jogador na turma.</div>';
+
+  $$('[data-voice-peer]', playerList).forEach((button) => button.addEventListener("click", () => {
+    const remoteId = button.dataset.voicePeer;
+    const muted = voiceChat.toggleRemoteMuted(remoteId);
+    const nickname = state.players[remoteId]?.nickname || "Jogador";
+    toast(muted ? `${nickname} foi silenciado para você.` : `${nickname} voltou a ser ouvido.`);
+  }));
+}
+
 function renderPhaseHeader() {
   if (!state.meta) return;
   const titles = {
-    lobby: "Lobby da sala",
+    lobby: "Lobby da turma",
     countdown: "Preparando atividade",
     answering: "Atividade em andamento",
     pdfAnswering: "Atividade em PDF",
@@ -918,12 +861,12 @@ function renderPhaseHeader() {
   const inviteAllowed = canInviteFromRoom();
   const showRoomCode = state.meta.phase === "lobby";
   phaseHeader.innerHTML = `
-    <div class="phase-title"><strong>${escapeHtml(state.meta.roomName)} · ${titles[state.meta.phase] || "Sala"}</strong></div>
-    ${showRoomCode ? `<div class="phase-room-code ${inviteAllowed ? "" : "invite-locked"}" aria-label="Código da sala">
+    <div class="phase-title"><span>${titles[state.meta.phase] || "Turma"}${state.meta.isPrivate === true ? ` · ${icon("lock-closed", "h-3.5 w-3.5")} privada` : ""}</span><strong>${escapeHtml(state.meta.roomName)}</strong></div>
+    ${showRoomCode ? `<div class="phase-room-code ${inviteAllowed ? "" : "invite-locked"}" aria-label="Código da turma">
       <span>Código</span>
       <div class="room-code-display compact-code-display">
         <strong id="roomCodeLabel" aria-label="Código oculto">••••••</strong>
-        ${inviteAllowed ? `<button id="toggleRoomCodeButton" class="icon-button room-code-peek image-icon-button" type="button" aria-label="Segure para visualizar o código da sala" title="Segure para visualizar"><img src="./assets/room-code-eye.png" alt=""></button>` : `<span class="invite-private-label">Privado</span>`}
+        ${inviteAllowed ? `<button id="toggleRoomCodeButton" class="icon-button room-code-peek image-icon-button" type="button" aria-label="Segure para visualizar o código da turma" title="Segure para visualizar">${icon("eye")}</button>` : `<span class="invite-private-label">Privado</span>`}
       </div>
     </div>` : ""}`;
   if (showRoomCode) {
@@ -978,7 +921,7 @@ function renderCountdown() {
   state.countdownLastValue = null;
   gameContent.innerHTML = `
     <div class="countdown-stage">
-      <img class="countdown-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+      <img class="countdown-mascot" src="./assets/turma-mascot.png" alt="Turma">
       <span class="kicker">PREPARE-SE</span>
       <div id="countdownNumber" class="countdown-number">5</div>
       <p>A atividade vai começar.</p>
@@ -1042,24 +985,29 @@ function renderLobby() {
     : (collaborative ? `${mine} ${mine === 1 ? "questão sua" : "questões suas"}` : `${ownerCount} ${ownerCount === 1 ? "questão" : "questões"}`);
   const lobbyMessage = isOwner()
     ? "Revise o conteúdo abaixo e inicie quando a turma estiver pronta."
-    : (collaborative ? "Você pode cadastrar suas próprias questões no bloco abaixo. As questões dos demais permanecem ocultas até a atividade começar." : "O criador da sala está preparando a atividade.");
+    : (collaborative ? "Você pode cadastrar suas próprias questões no bloco abaixo. As questões dos demais permanecem ocultas até a atividade começar." : "O criador da turma está preparando a atividade.");
 
+  const stat = (iconName, label, value) => `<div class="lobby-stat"><span class="lobby-stat-icon">${icon(iconName, "h-5 w-5")}</span><div><span>${label}</span><strong>${value}</strong></div></div>`;
   gameContent.innerHTML = `
     <div class="lobby-page">
-      <div class="center-state lobby-hero-state"><div class="center-state-inner">
-        <img class="lobby-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
-        <h2>${isOwner() ? "Sala pronta para começar" : "Aguardando o início"}</h2>
-        <p>${lobbyMessage}</p>
-        <div class="settings-summary settings-summary-v9">
-          <div class="summary-item"><span>Formato</span><strong>${state.meta.activityMode === "pdf" ? "PDF" : "Banco de questões"}</strong></div>
-          <div class="summary-item"><span>Conteúdo</span><strong>${contentCount}</strong></div>
-          <div class="summary-item"><span>Tempo</span><strong>${state.meta.activityMode === "pdf" ? (state.meta.usePdfTimer === false ? "Sem limite" : `${Math.round(Number(state.meta.pdfAnswerSeconds || 0)/60)} min`) : (state.meta.useAnswerTimer === false ? "Sem limite" : `${state.meta.answerSeconds}s por questão`)}</strong></div>
+      <div class="lobby-hero">
+        <img class="lobby-hero-mascot" src="./assets/turma-mascot.png" alt="">
+        <div>
+          <h2>${isOwner() ? "Turma pronta para começar" : "Aguardando o início"}</h2>
+          <p>${lobbyMessage}</p>
         </div>
-        <div class="owner-actions lobby-start-actions">
-          ${isOwner() ? '<button id="startActivityButton" class="btn btn-primary" type="button">Iniciar atividade</button>' : '<span class="status-chip green">Aguardando o criador</span>'}
-        </div>
-        ${isOwner() ? "" : '<div class="lobby-exit-actions"><button id="lobbyLeaveRoomButton" class="btn btn-danger" type="button">Sair da sala</button></div>'}
-      </div></div>
+      </div>
+      <div class="lobby-stats">
+        ${stat(state.meta.activityMode === "pdf" ? "document-text" : "list-bullet", "Formato", state.meta.activityMode === "pdf" ? "PDF" : "Questões")}
+        ${stat("squares-2x2", "Conteúdo", contentCount)}
+        ${stat("clock", "Tempo", `${state.meta.activityMode === "pdf" ? (state.meta.usePdfTimer === false ? "Sem limite" : `${Math.round(Number(state.meta.pdfAnswerSeconds || 0)/60)} min`) : (state.meta.useAnswerTimer === false ? "Sem limite" : `${state.meta.answerSeconds}s cada`)}`)}
+        ${stat(state.meta.isPrivate === true ? "lock-closed" : "globe-americas", "Acesso", state.meta.isPrivate === true ? "Privada" : "Pública")}
+      </div>
+      <div class="lobby-cta">
+        ${isOwner()
+          ? '<button id="startActivityButton" class="lobby-start" type="button">Iniciar atividade</button>'
+          : '<div class="lobby-waiting"><span class="voice-dot"></span>Aguardando o criador iniciar</div><button id="lobbyLeaveRoomButton" class="lobby-leave" type="button">Sair da turma</button>'}
+      </div>
     </div>`;
 
   $("#startActivityButton")?.addEventListener("click", async (event) => {
@@ -1141,8 +1089,8 @@ function renderLobbyContentManager() {
           <button type="button" class="${state.settingsQuestionType === "discursive" ? "active" : ""}" data-owner-qtype="discursive">Discursiva</button>
         </div>
         <input id="ownerQuestionType" type="hidden" autocomplete="off" value="${state.settingsQuestionType}">
-        <label class="field-group"><span>Enunciado</span><div id="ownerQuestionMathEditor" class="math-multiline-editor owner-question-math-editor" aria-label="Enunciado da questão"></div></label>
-        <p class="math-input-hint owner-math-hint">Teclado unificado: a digitação normal e o teclado matemático usam o mesmo campo e permanecem sincronizados.</p>
+        <div class="field-group"><span>Enunciado</span><div id="ownerQuestionMathEditor" class="math-multiline-editor owner-question-math-editor" aria-label="Enunciado da questão"></div></div>
+        <p class="math-input-hint owner-math-hint">Escreva normalmente com o teclado do seu dispositivo. Use <strong>∑ Fórmula</strong> (ou Ctrl+M) para inserir expressões matemáticas.</p>
         <label id="ownerQuestionPointsField" class="field-group question-points-field" ${state.meta.scoringEnabled ? "" : "hidden"}>
           <span>Pontos desta questão</span>
           <div class="numeric-control points-control" data-lobby-numeric-control data-min="0" data-max="10000" data-step="10">
@@ -1328,7 +1276,7 @@ async function renderCurrentQuestion() {
   const timerHtml = state.meta.useAnswerTimer !== false ? '<div id="personalQuestionTimer" class="timer personalized-timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>';
   const answerHtml = q.type === "multiple"
     ? `<div class="answer-options">${(q.options || []).map((option, i) => `<button type="button" class="answer-option" data-answer-index="${i}"><span class="answer-letter">${LETTERS[i]}</span>${mathDisplayHtml(option, "answer-option-math")}</button>`).join("")}</div><div class="answer-footer"><button id="submitMultipleAnswer" class="btn btn-primary" type="button" disabled>Responder e continuar</button></div>`
-    : `<div class="math-response-wrap"><label><span>Sua resposta</span><div id="discursiveMathEditor" class="math-multiline-editor" aria-label="Resposta matemática ou textual"></div></label><p class="math-input-hint">Use Espaço normalmente. Shift + Enter cria uma nova linha.</p></div><div class="answer-footer"><button id="submitDiscursiveAnswer" class="btn btn-primary" type="button">Responder e continuar</button></div>`;
+    : `<div class="math-response-wrap"><div class="field-group"><span>Sua resposta</span><div id="discursiveMathEditor" class="math-multiline-editor" aria-label="Sua resposta"></div></div><p class="math-input-hint">Enter cria uma nova linha. Use <strong>∑ Fórmula</strong> para expressões matemáticas.</p></div><div class="answer-footer"><button id="submitDiscursiveAnswer" class="btn btn-primary" type="button">Responder e continuar</button></div>`;
 
   gameContent.innerHTML = `
     <div class="question-wrap individualized-question">
@@ -1406,9 +1354,9 @@ function renderWaitingForOthers() {
   const total = Math.max(1, memberIds.length);
   gameContent.innerHTML = `
     <div class="center-state"><div class="center-state-inner">
-      <img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+      <img class="lobby-mascot small-mascot" src="./assets/turma-mascot.png" alt="Turma">
       <h2>Você concluiu todas as questões</h2>
-      <p>A atividade termina quando todos os integrantes da sala concluírem o banco inteiro.</p>
+      <p>A atividade termina quando todos os integrantes da turma concluírem o banco inteiro.</p>
       <div class="completion-meter"><strong>${done}/${total}</strong><span>jogadores concluíram</span></div>
     </div></div>`;
 }
@@ -1418,7 +1366,7 @@ async function renderPdfActivity() {
   if (existing) return renderPdfWaiting();
   const pdfSource = await getRoomPdfSource(state.roomCode, state.meta);
   if (!pdfSource) {
-    gameContent.innerHTML = `<div class="center-state"><div class="center-state-inner"><h2>PDF indisponível</h2><p>O arquivo da atividade não pôde ser carregado. Peça ao criador da sala para anexá-lo novamente.</p></div></div>`;
+    gameContent.innerHTML = `<div class="center-state"><div class="center-state-inner"><h2>PDF indisponível</h2><p>O arquivo da atividade não pôde ser carregado. Peça ao criador da turma para anexá-lo novamente.</p></div></div>`;
     return;
   }
   const count = Number(state.meta.pdfQuestionCount || 1);
@@ -1439,7 +1387,7 @@ async function renderPdfActivity() {
           <div><span class="kicker">MATERIAL</span><strong>${escapeHtml(state.meta.pdfName || "Atividade.pdf")}</strong></div>
           ${state.meta.usePdfTimer !== false ? '<div id="pdfGlobalTimer" class="timer">00:00</div>' : '<span class="status-chip">Sem limite de tempo</span>'}
         </div>
-        <div id="qlashPdfViewerRoot" class="qlash-pdf-viewer" aria-label="Visualizador de PDF do Qlashh"></div>
+        <div id="qlashPdfViewerRoot" class="qlash-pdf-viewer" aria-label="Visualizador de PDF da Turma"></div>
       </section>
       <section id="pdfSingleAnswerCard" class="pdf-answer-card pdf-answer-single"></section>
     </div>`;
@@ -1476,11 +1424,11 @@ function renderPdfAnswerStep() {
       <span class="pdf-answer-counter">${answered}/${count} preenchidas</span>
     </div>
     <div class="pdf-single-field-wrap">
-      <label class="math-pdf-field">
+      <div class="math-pdf-field">
         <span>Resposta da questão ${index + 1}</span>
-        <div id="pdfMathEditor" class="math-multiline-editor math-multiline-editor-large" aria-label="Resposta matemática ou textual"></div>
-      </label>
-      <p class="math-input-hint">Espaço é aceito normalmente. Use Shift + Enter para criar uma nova linha.</p>
+        <div id="pdfMathEditor" class="math-multiline-editor math-multiline-editor-large" aria-label="Resposta da questão ${index + 1}"></div>
+      </div>
+      <p class="math-input-hint">Enter cria uma nova linha. Use <strong>∑ Fórmula</strong> para expressões matemáticas.</p>
     </div>
     <div class="pdf-answer-navigation">
       <button id="pdfPreviousButton" class="btn btn-secondary" type="button" ${index === 0 ? "disabled" : ""}>Anterior</button>
@@ -1557,7 +1505,7 @@ function renderPdfWaiting() {
   const memberIds = Object.keys(state.members || {});
   const done = memberIds.filter((id) => Boolean(state.pdfResponses[id])).length;
   const total = Math.max(1, memberIds.length);
-  gameContent.innerHTML = `<div class="center-state"><div class="center-state-inner"><img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh"><h2>Respostas enviadas</h2><p>A atividade termina quando todos os integrantes da sala enviarem as respostas.</p><div class="completion-meter"><strong>${done}/${total}</strong><span>jogadores concluíram</span></div></div></div>`;
+  gameContent.innerHTML = `<div class="center-state"><div class="center-state-inner"><img class="lobby-mascot small-mascot" src="./assets/turma-mascot.png" alt="Turma"><h2>Respostas enviadas</h2><p>A atividade termina quando todos os integrantes da turma enviarem as respostas.</p><div class="completion-meter"><strong>${done}/${total}</strong><span>jogadores concluíram</span></div></div></div>`;
 }
 
 function normalizeStoredAnswers(value) {
@@ -1759,9 +1707,9 @@ function renderFinished() {
   const players = orderedPlayers();
   gameContent.innerHTML = `
     <div class="center-state finished-state"><div class="center-state-inner wide-finish">
-      <img class="lobby-mascot small-mascot" src="./assets/qlash-mascot.png" alt="Qlashh">
+      <img class="lobby-mascot small-mascot" src="./assets/turma-mascot.png" alt="Turma">
       <h2>Atividade concluída</h2>
-      <p>Todos chegaram ao final. A sala voltará ao lobby em alguns segundos para que vocês possam iniciar outra sessão.</p>
+      <p>Todos chegaram ao final. A turma voltará ao lobby em alguns segundos para que vocês possam iniciar outra sessão.</p>
       ${state.meta?.scoringEnabled && state.meta?.activityMode === "questions" ? `<div class="ranking">${players.map((p,i)=>`<div class="rank-row"><span class="rank-pos">${i+1}º</span><span>${escapeHtml(p.nickname)}</span><span class="rank-score">${p.score} pts</span></div>`).join("")}</div>` : ""}
       <div class="owner-actions">${isOwner()
         ? '<button id="returnLobbyNowButton" class="btn btn-primary" type="button">Voltar ao lobby agora</button>'
@@ -1792,6 +1740,7 @@ function setupNumericControls() {
 function paintSettingsFromState() {
   if (!state.meta) return;
   $("#settingsRoomName").value = state.meta.roomName || "";
+  setRoomNameEditing(false);
   const mode = state.meta.activityMode === "pdf" ? "pdf" : "questions";
   $("#activityModeQuestions").checked = mode === "questions";
   $("#activityModePdf").checked = mode === "pdf";
@@ -1800,8 +1749,10 @@ function paintSettingsFromState() {
   $("#scoringEnabled").checked = state.meta.scoringEnabled !== false;
   $("#voiceAllowed").checked = state.meta.voiceEnabled !== false;
   $("#voiceDisabled").checked = state.meta.voiceEnabled === false;
-  $("#participantInvitesAllowed").checked = state.meta.allowParticipantInvites !== false;
-  $("#participantInvitesOwnerOnly").checked = state.meta.allowParticipantInvites === false;
+  $("#accessPublic").checked = state.meta.isPrivate !== true;
+  $("#accessPrivate").checked = state.meta.isPrivate === true;
+  $("#accessPassword").value = "";
+  syncAccessPasswordField();
   $("#lateJoinAllowed").checked = state.meta.allowLateJoin !== false;
   $("#lateJoinBlocked").checked = state.meta.allowLateJoin === false;
   $("#allowStudentQuestions").checked = state.meta.allowStudentQuestions === true;
@@ -1832,9 +1783,11 @@ function syncSettingsPanels() {
   const pdfField = $("#pdfTimerValueField");
   const studentQuestionsSection = $("#studentQuestionsSettingsSection");
 
+  // Mostra só o que vale para o formato escolhido.
   if (studentQuestionsSection) studentQuestionsSection.hidden = pdfMode;
-  setControlGroupDisabled(answerSwitchCard, !questionMode);
-  setControlGroupDisabled(pdfSwitchCard, !pdfMode);
+  if ($("#scoringRow")) $("#scoringRow").hidden = pdfMode;
+  if (answerSwitchCard) answerSwitchCard.hidden = !questionMode;
+  if (pdfSwitchCard) pdfSwitchCard.hidden = !pdfMode;
   setControlGroupDisabled(answerField, !questionMode || !answerSwitch.checked);
   setControlGroupDisabled(pdfField, !pdfMode || !pdfSwitch.checked);
 }
@@ -1842,14 +1795,15 @@ function syncSettingsPanels() {
 function paintOwnerOptions() {
   const list = $("#ownerOptionsList");
   if (!list) return;
-  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row math-option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><math-field class="owner-option-math" data-owner-option="${i}" aria-label="Alternativa ${LETTERS[i]}"></math-field><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
+  list.innerHTML = state.settingsOptions.map((value, i) => `<div class="option-edit-row math-option-edit-row"><label class="option-radio"><input type="radio" name="ownerCorrectOption" autocomplete="off" value="${i}" ${state.settingsCorrect === i ? "checked" : ""}></label><div class="owner-option-math" data-owner-option="${i}" aria-label="Alternativa ${LETTERS[i]}"></div><button class="remove-option" data-owner-remove="${i}" type="button" ${state.settingsOptions.length <= 2 ? "disabled" : ""}>x</button></div>`).join("");
   $$('[name="ownerCorrectOption"]', list).forEach((radio) => radio.addEventListener("change", () => { state.settingsCorrect = Number(radio.value); }));
   $$('[data-owner-option]', list).forEach((input) => {
     const optionIndex = Number(input.dataset.ownerOption);
-    configureMathField(input, {
+    createMathAnswerEditor(input, {
       initialValue: state.settingsOptions[optionIndex] || "",
       onChange: (value) => { state.settingsOptions[optionIndex] = String(value || ""); },
-      onLineBreak: () => {}
+      multiline: false,
+      placeholder: `Alternativa ${LETTERS[optionIndex]}`
     });
   });
   $$('[data-owner-remove]', list).forEach((button) => button.addEventListener("click", () => {
@@ -1900,6 +1854,7 @@ function bindSettings() {
     $("#closeRoomDialog")?.showModal();
   });
   $$('input[name="activityMode"]').forEach((radio) => radio.addEventListener("change", syncSettingsPanels));
+  $$('input[name="accessMode"]').forEach((radio) => radio.addEventListener("change", syncAccessPasswordField));
   $("#useAnswerTimer").addEventListener("change", syncSettingsPanels);
   $("#usePdfTimer").addEventListener("change", syncSettingsPanels);
   $("#settingsForm").addEventListener("submit", async (event) => {
@@ -1913,16 +1868,22 @@ function bindSettings() {
       answerSeconds: clampNumber($("#settingsAnswerSeconds").value, 5, 600, 60),
       scoringEnabled: $("#scoringEnabled").checked,
       voiceEnabled: ($('input[name="voiceMode"]:checked')?.value || "enabled") === "enabled",
-      allowParticipantInvites: ($('input[name="inviteMode"]:checked')?.value || "enabled") === "enabled",
       allowLateJoin: ($('input[name="lateJoinMode"]:checked')?.value || "enabled") === "enabled",
       allowStudentQuestions: mode === "questions" && $("#allowStudentQuestions").checked,
       usePdfTimer: $("#usePdfTimer").checked,
       pdfAnswerSeconds: clampNumber($("#pdfAnswerMinutes").value, 1, 180, 30) * 60
     };
-    if (patch.roomName.length < 3) return toast("O nome da sala precisa ter pelo menos 3 caracteres.", "error");
+    if (patch.roomName.length < 3) return toast("O nome da turma precisa ter pelo menos 3 caracteres.", "error");
+    const wantsPrivate = ($('input[name="accessMode"]:checked')?.value || "public") === "private";
+    const newPassword = String($("#accessPassword").value || "").trim();
+    if (wantsPrivate && state.meta.isPrivate !== true && !newPassword) return toast("Defina uma senha para deixar a turma privada.", "error");
+    if (wantsPrivate && newPassword && newPassword.length < 4) return toast("A senha precisa ter pelo menos 4 caracteres.", "error");
     setBusy($("#saveSettingsButton"), true, "Salvando...");
     try {
       await updateRoomSettings(state.roomCode, patch);
+      if (wantsPrivate !== (state.meta.isPrivate === true) || (wantsPrivate && newPassword)) {
+        await setRoomAccess(state.roomCode, { isPrivate: wantsPrivate, password: newPassword });
+      }
       settingsDialog.close();
       toast("Configurações salvas.", "success");
     } catch (error) {
@@ -1931,6 +1892,58 @@ function bindSettings() {
       setBusy($("#saveSettingsButton"), false);
     }
   });
+}
+
+// Nome da turma: exibe o texto e só vira campo ao clicar no lápis.
+function setRoomNameEditing(editing) {
+  const box = $(".set-name");
+  const input = $("#settingsRoomName");
+  if (!box || !input) return;
+  if (!editing) {
+    const name = cleanRoomName(input.value) || state.meta?.roomName || "";
+    input.value = name;
+    $("#settingsRoomNameText").textContent = name;
+  }
+  box.dataset.editing = editing ? "true" : "false";
+  $("#editRoomNameButton").setAttribute("aria-label", editing ? "Confirmar nome" : "Editar nome da turma");
+  $("#editRoomNameButton").innerHTML = icon(editing ? "check" : "pencil", "h-5 w-5");
+  if (editing) setTimeout(() => { input.focus(); const end = input.value.length; input.setSelectionRange(end, end); }, 0);
+}
+$("#editRoomNameButton")?.addEventListener("click", () => setRoomNameEditing($(".set-name").dataset.editing !== "true"));
+$("#settingsRoomName")?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") { event.preventDefault(); setRoomNameEditing(false); }
+  if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); $("#settingsRoomName").value = state.meta?.roomName || ""; setRoomNameEditing(false); }
+});
+$("#settingsRoomName")?.addEventListener("blur", (event) => {
+  if (event.relatedTarget?.id === "editRoomNameButton") return;
+  setRoomNameEditing(false);
+});
+
+function syncAccessPasswordField() {
+  const isPrivate = $("#accessPrivate")?.checked;
+  const field = $("#accessPasswordField");
+  if (!field) return;
+  field.hidden = !isPrivate;
+  const alreadyPrivate = state.meta?.isPrivate === true;
+  $("#accessPassword").placeholder = alreadyPrivate ? "Deixe em branco para manter a senha atual" : "Mínimo de 4 caracteres";
+  $("#accessPasswordHint").textContent = alreadyPrivate
+    ? "Por segurança a senha atual não é exibida. Digite uma nova só se quiser trocar."
+    : "Passe a senha para a turma junto com o código ou o link.";
+}
+
+// Mostra o campo de senha quando o código digitado é de uma turma privada.
+let accessCheckToken = 0;
+async function refreshJoinPasswordField(code) {
+  const group = $("#joinPasswordGroup");
+  if (!group) return;
+  const token = ++accessCheckToken;
+  if (!code || code.length !== 6) { group.hidden = true; return; }
+  try {
+    const info = await getRoomAccessInfo(code);
+    if (token !== accessCheckToken) return;
+    group.hidden = !(info.exists && info.isPrivate);
+    $("#joinPassword").required = !group.hidden;
+  } catch { /* sem conexão: o envio do formulário trata o erro */ }
 }
 
 async function tryRestoreRoom() {
@@ -1956,18 +1969,33 @@ async function tryRestoreRoom() {
     await joinPlayer(code, playerId, memberSnap.val().nickname, { google: memberSnap.val().google });
     await enterRoom(code);
   } catch (error) {
-    console.warn("Não foi possível restaurar a participação na sala.", error);
+    console.warn("Não foi possível restaurar a participação na turma.", error);
   }
 }
 
-$("#joinCode").addEventListener("input", (e) => { e.target.value = normalizeCode(e.target.value); });
+$("#joinCode").addEventListener("input", (e) => { e.target.value = normalizeCode(e.target.value); paintCodeCells(); refreshJoinPasswordField(e.target.value); });
+// Casas visuais do código (o input real fica transparente por cima delas).
+function paintCodeCells() {
+  const input = $("#joinCode");
+  const cells = $$("[data-code-cells] > span");
+  if (!input || !cells.length) return;
+  const value = String(input.value || "");
+  const focused = document.activeElement === input;
+  cells.forEach((cell, i) => {
+    cell.textContent = value[i] || "";
+    cell.classList.toggle("filled", Boolean(value[i]));
+    cell.classList.toggle("current", focused && i === Math.min(value.length, cells.length - 1));
+  });
+}
+["focus", "blur", "keyup", "select"].forEach((type) => $("#joinCode").addEventListener(type, () => requestAnimationFrame(paintCodeCells)));
+paintCodeCells();
 $("#enterAnotherRoomButton").addEventListener("click", leaveInviteMode);
 $("#createForm").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!isGoogleUser(state.user)) return toast("Apenas usuários cadastrados podem criar salas.", "error");
+  if (!isGoogleUser(state.user)) return toast("Apenas usuários cadastrados podem criar turmas.", "error");
   const roomName = cleanRoomName($("#roomName").value);
   const nickname = cleanNickname($("#createNickname").value);
-  if (roomName.length < 3 || nickname.length < 2) return toast("Preencha nome da sala e apelido.", "error");
+  if (roomName.length < 3 || nickname.length < 2) return toast("Preencha nome da turma e apelido.", "error");
   setBusy(event.submitter, true, "Criando...");
   try {
     const code = await createRoom({ roomName, nickname });
@@ -1983,12 +2011,21 @@ $("#joinForm").addEventListener("submit", async (event) => {
   if (code.length !== 6 || nickname.length < 2) return toast("Informe um código e um apelido válidos.", "error");
   setBusy(event.submitter, true, "Entrando...");
   try {
-    if (!(await roomExists(code))) throw new Error("Sala não encontrada.");
+    if (!(await roomExists(code))) throw new Error("Turma não encontrada.");
     state.playerId = resolvePlayerId();
-    await joinPlayer(code, state.playerId, nickname, { google: isGoogleUser(state.user) });
+    await joinPlayer(code, state.playerId, nickname, { google: isGoogleUser(state.user), password: String($("#joinPassword")?.value || "") });
     localStorage.setItem(roomPlayerStorageKey(code), state.playerId);
     await enterRoom(code);
-  } catch (error) { toast(error.message, "error"); setBusy(event.submitter, false); }
+  } catch (error) {
+    if (error.code === "PASSWORD_REQUIRED" || error.code === "PASSWORD_WRONG") {
+      $("#joinPasswordGroup").hidden = false;
+      $("#joinPassword").required = true;
+      if (error.code === "PASSWORD_WRONG") $("#joinPassword").select();
+      $("#joinPassword").focus();
+    }
+    toast(error.message, "error");
+    setBusy(event.submitter, false);
+  }
 });
 $("#copyCodeButton").addEventListener("click", async () => { await copyPlainText(state.roomCode); toast("Código copiado.", "success"); });
 $("#copyRoomLinkButton").addEventListener("click", async () => { await copyPlainText(buildInviteUrl(state.roomCode)); toast("Link copiado.", "success"); });
@@ -2022,10 +2059,10 @@ $("#confirmCloseRoomButton")?.addEventListener("click", async (event) => {
     clearStoredRoomState(code, playerId);
     $("#closeRoomDialog")?.close();
     await showHome({ leave: false });
-    toast("Sala fechada e removida.", "success");
+    toast("Turma fechada e removida.", "success");
   } catch (error) {
     state.closingRoomLocally = false;
-    toast(error.message || "Não foi possível fechar a sala.", "error");
+    toast(error.message || "Não foi possível fechar a turma.", "error");
     setBusy(event.currentTarget, false);
   }
 });

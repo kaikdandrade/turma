@@ -186,7 +186,7 @@ export class QlashVoiceChat {
     if (this.active && this.roomCode === roomCode && this.playerId === playerId) return;
     await this.leave();
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
-      throw new Error("Este navegador não oferece suporte ao canal de voz do Qlashh.");
+      throw new Error("Este navegador não oferece suporte ao canal de voz da Turma.");
     }
 
     let rawStream;
@@ -305,7 +305,7 @@ export class QlashVoiceChat {
         try {
           await this.handleSignal(message);
         } catch (error) {
-          console.warn("Qlashh voice signal error", error);
+          console.warn("Turma voice signal error", error);
         } finally {
           remove(ref(db, `voiceRooms/${this.roomCode}/signals/${this.playerId}/${signalId}`)).catch(() => {});
         }

@@ -59,8 +59,8 @@ export class QlashPdfViewer {
       window.addEventListener("resize", this.boundResize);
       document.addEventListener("fullscreenchange", this.boundFullscreen);
     } catch (error) {
-      console.error("Qlashh PDF viewer error", error);
-      this.root.innerHTML = `<div class="custom-pdf-error"><strong>Não foi possível abrir o PDF.</strong><span>Tente recarregar a atividade ou peça ao criador da sala para anexar o arquivo novamente.</span></div>`;
+      console.error("Turma PDF viewer error", error);
+      this.root.innerHTML = `<div class="custom-pdf-error"><strong>Não foi possível abrir o PDF.</strong><span>Tente recarregar a atividade ou peça ao criador da turma para anexar o arquivo novamente.</span></div>`;
       this.onError(error);
     }
   }
@@ -73,7 +73,7 @@ export class QlashPdfViewer {
             <span class="custom-pdf-label">PDF</span>
             <div class="custom-pdf-file-copy">
               <strong>${this.escape(this.filename)}</strong>
-              <span>Visualizador Qlashh</span>
+              <span>Visualizador da Turma</span>
             </div>
           </div>
 

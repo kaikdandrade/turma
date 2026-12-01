@@ -4,25 +4,516 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#075BFF">
-  <title>QLashh — Arena de estudos</title>
-  <meta name="description" content="Arena do QLashh para criar ou entrar em salas de estudo multiplayer.">
+  <meta name="theme-color" content="#0d36ff">
+  <title>Turma — Arena de estudos</title>
+  <meta name="description" content="Arena da Turma para criar ou entrar em turmas de estudo multiplayer.">
   <meta name="robots" content="noindex, follow">
   <link rel="canonical" href="https://qlashh.web.app/arena.html">
-  <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
+  <link rel="icon" type="image/png" href="./assets/turma-mascot.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-  <link rel="stylesheet" href="./css/styles.css">
-  <link rel="stylesheet" href="./css/arena.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./js/tailwind-config.js"></script>
+  <style type="text/tailwindcss">
+    /* Turma Arena — componentes montados com Tailwind (@apply). As classes são geradas pelo arena.js. */
+    @layer components {
+      .shell {@apply mx-auto w-full max-w-6xl px-4 sm:px-6;}
+      .site-header {@apply sticky top-0 z-40 border-b border-royal/10 bg-white/80 backdrop-blur-lg;}
+      .header-row {@apply flex h-16 items-center justify-between gap-4;}
+      .brand-wordmark {@apply h-9 w-auto sm:h-10;}
+      .eyebrow, .kicker {@apply block text-xs font-bold uppercase tracking-wider text-royal;}
+      .panel {@apply rounded-3xl bg-white p-5 shadow-soft ring-1 ring-royal/10 sm:p-6;}
+      .panel-inset {@apply rounded-2xl bg-sky-50 p-4 ring-1 ring-royal/10;}
+      .view {@apply hidden;}
+      .view.active {@apply block;}
+
+      /* Botões */
+      .btn {@apply inline-flex select-none items-center justify-center gap-2 rounded-2xl border-2 border-navy px-5 py-2.5 font-display text-lg font-bold leading-tight shadow-pop-sm transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:pointer-events-none disabled:opacity-50;}
+      .btn-primary {@apply bg-sunny text-navy;}
+      .btn-secondary {@apply bg-white text-navy hover:bg-sky-100;}
+      .btn-danger {@apply bg-red-500 text-white hover:bg-red-600;}
+      .btn-google {@apply bg-white text-navy hover:bg-sky-100;}
+      .btn-small {@apply rounded-xl px-3 py-1.5 text-base;}
+      .btn-large {@apply px-6 py-3.5 text-xl;}
+      .btn-block {@apply w-full;}
+      .btn .hi {@apply h-5 w-5;}
+      .google-g {@apply h-5 w-5 shrink-0;}
+      .google-button-compact span {@apply hidden sm:inline;}
+      
+      .icon-button {@apply grid h-9 w-9 place-items-center rounded-xl text-royal transition hover:bg-sky-100;}
+      .icon-button .hi {@apply h-5 w-5;}
+
+      /* Conta */
+      .auth-area {@apply flex items-center gap-2;}
+      .auth-profile {@apply flex items-center gap-3;}
+      .auth-avatar {@apply h-9 w-9 rounded-full ring-2 ring-royal/20;}
+      .auth-meta {@apply hidden flex-col leading-tight sm:flex;}
+      .auth-meta strong {@apply text-sm;}
+      .auth-meta small {@apply text-xs text-navy/50;}
+
+      /* Entrada: fundo navy em tela cheia, sem rolagem */
+      #homeView.active {@apply relative isolate flex min-h-[calc(100dvh-65px)] items-center py-4 sm:py-8 [@media(max-height:700px)]:py-2;}
+      .arena-home-bg {@apply pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-navy;}
+      .arena-stage-dots {@apply absolute inset-0 opacity-[.10] [background-image:radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px];}
+      .arena-home {@apply mx-auto grid w-full max-w-5xl items-center gap-4 lg:grid-cols-[1fr_440px] lg:gap-12;}
+      .arena-stage {@apply relative flex items-center justify-center gap-3 lg:flex-col lg:gap-6;}
+      .arena-stage-bubble {@apply relative order-2 max-w-[15rem] rounded-2xl bg-white px-4 py-2.5 font-display text-sm font-bold leading-snug text-navy shadow-xl sm:text-base lg:order-none lg:max-w-xs lg:px-5 lg:py-4 lg:text-center lg:text-xl;}
+      .arena-stage-bubble::after {@apply absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rotate-45 bg-white content-[''] lg:left-1/2 lg:top-auto lg:-bottom-2 lg:-translate-x-1/2 lg:translate-y-0;}
+      .arena-stage-mascot {@apply relative w-20 shrink-0 animate-float drop-shadow-[0_18px_22px_rgba(0,0,0,.5)] lg:w-72 [@media(max-height:640px)]:w-14 [@media(max-height:760px)]:lg:w-52;}
+      .arena-stage-shadow {@apply hidden h-4 w-40 rounded-[50%] bg-black/30 blur-md lg:block;}
+      .arena-help {@apply mt-4 text-center text-sm text-navy/55 [@media(max-height:700px)]:mt-2;}
+      .arena-help a {@apply font-semibold text-royal hover:underline;}
+      .arena-stage-help {@apply hidden text-sm text-white/60 transition hover:text-white lg:block;}
+      .arena-stage-help strong {@apply text-sun;}
+
+      /* Cartão do formulário: estilo "jogo", com contorno navy e sombra sólida como a logo */
+      .arena-card {@apply relative w-full rounded-[1.75rem] bg-white p-6 shadow-[0_30px_80px_-20px_rgba(0,0,0,.6)] sm:p-8 lg:max-w-[420px] lg:justify-self-end [@media(max-height:700px)]:p-5;}
+      .arena-card .tab-panel.active {@apply flex flex-col;}
+      .arena-title {@apply font-display text-[1.75rem] font-extrabold leading-none text-navy [@media(max-height:700px)]:text-2xl;}
+      .arena-sub {@apply mt-2 text-sm text-navy/55 [@media(max-height:700px)]:hidden;}
+      .arena-form {@apply mt-6 flex flex-col gap-4 [@media(max-height:700px)]:mt-4 [@media(max-height:700px)]:gap-3;}
+      .arena-code {@apply flex flex-col gap-2;}
+      .arena-lock {@apply ml-1 rounded-full bg-sun/30 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-navy;}
+      .arena-label {@apply text-[13px] font-semibold text-navy/55;}
+      .code-cells {@apply relative grid w-full grid-cols-6 gap-2;}
+      .code-cells input {@apply absolute inset-0 z-10 h-full w-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent;}
+      .code-cells > span {@apply grid h-14 place-items-center rounded-xl border-2 border-transparent bg-sky-50 font-display text-2xl font-bold uppercase leading-none text-navy transition [@media(max-height:700px)]:h-12;}
+      .code-cells > span.filled {@apply bg-sky-100;}
+      .code-cells > span.current {@apply border-royal bg-white ring-4 ring-royal/10;}
+      .code-cells > span.current:empty::after {@apply block h-6 w-0.5 animate-pulse bg-royal content-[''];}
+      .arena-field {@apply flex flex-col gap-2;}
+      .arena-field > input {@apply h-14 w-full rounded-xl border-2 border-transparent bg-sky-50 px-4 text-base font-medium text-navy outline-none transition placeholder:text-navy/40 hover:bg-sky-100 focus:border-royal focus:bg-white focus:ring-4 focus:ring-royal/10 [@media(max-height:700px)]:h-12;}
+      .arena-go {@apply mt-2 flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-sunny font-display text-lg font-extrabold text-navy shadow-[0_4px_0_0_#0b0449] transition hover:brightness-105 active:translate-y-1 active:shadow-none disabled:pointer-events-none disabled:opacity-60 [@media(max-height:700px)]:h-12;}
+      .arena-go .hi {@apply transition-transform;}
+      .arena-go:hover .hi {@apply translate-x-1;}
+      .arena-or {@apply my-5 flex items-center gap-3 text-xs font-medium text-navy/35 before:h-px before:flex-1 before:bg-navy/10 before:content-[''] after:h-px after:flex-1 after:bg-navy/10 after:content-[''] [@media(max-height:700px)]:my-3;}
+      .arena-alt {@apply flex h-12 w-full items-center justify-center gap-2 rounded-xl text-base font-semibold text-navy transition hover:bg-sky-50;}
+      .arena-back-row {@apply flex items-center gap-3;}
+      .arena-back {@apply grid h-10 w-10 shrink-0 place-items-center rounded-xl text-navy transition hover:bg-sky-50;}
+      .arena-card .entry-google-area:not(:empty) {@apply mt-6;}
+      .arena-card .entry-google-card-v11 {@apply items-stretch rounded-xl bg-sky-50 p-5 text-left;}
+      .arena-card .entry-google-card-copy strong {@apply text-lg;}
+      .arena-card .entry-google-card-v11 .btn {@apply h-12 w-full rounded-xl border-0 bg-white text-base shadow-sm ring-1 ring-navy/10 hover:translate-y-0 hover:bg-sky-50;}
+      .arena-card .invite-code-card {@apply rounded-2xl;}
+      body:has(#homeView.active) .auth-meta strong {@apply text-white;}
+      body:has(#homeView.active) .auth-meta small {@apply text-white/60;}
+      body:has(#homeView.active) .site-header {@apply border-white/10 bg-navy/60;}
+
+      .entry-google-area {@apply block;}
+      .entry-google-area:not(:empty) + #createForm {@apply hidden;}
+      .entry-google-card-v11 {@apply flex flex-col items-center gap-4 rounded-2xl bg-sky-50 p-5 text-center;}
+      .entry-google-card-copy {@apply flex flex-col gap-1;}
+      .entry-google-card-copy strong {@apply font-display text-xl font-bold;}
+      .entry-google-card-copy span {@apply text-sm text-navy/60;}
+      .entry-google-card-v11 .btn {@apply h-12 w-full rounded-xl py-0 text-base;}
+      .arena-card .entry-google-card-v11 {@apply rounded-xl px-5 py-6;}
+      .arena-card .entry-google-card-copy strong {@apply text-lg;}
+      .tabs {@apply grid grid-cols-2 gap-1 rounded-2xl bg-sky-100 p-1;}
+      .tab {@apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 font-display text-base font-bold text-navy/60 transition hover:text-navy sm:text-lg;}
+      
+      .tab.active {@apply bg-navy text-white shadow-sm;}
+      .tab.locked:not(.active) {@apply opacity-100;}
+      .tab-panel {@apply hidden;}
+      .tab-panel.active {@apply block;}
+      .form-stack {@apply grid gap-4;}
+      .field-group {@apply grid gap-1.5;}
+      .field-group > span {@apply text-sm font-bold text-navy/70;}
+      .field-group > input:not([type="file"]) {@apply w-full rounded-2xl border-2 border-sky-200 bg-white px-4 py-3 text-base text-navy outline-none transition placeholder:text-navy/30 focus:border-royal focus:ring-4 focus:ring-royal/10;}
+      .pdf-file-field input {@apply w-full rounded-2xl border-2 border-dashed border-sky-200 bg-white p-2 text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-royal file:px-3 file:py-2 file:font-bold file:text-white;}
+      .helper {@apply text-xs text-navy/50;}
+      .invite-code-card {@apply grid justify-items-center gap-1 rounded-2xl bg-navy p-4 text-center text-white;}
+      .invite-code-card-label {@apply text-xs font-bold uppercase tracking-wider text-white/60;}
+      .invite-code-card strong {@apply font-display text-3xl tracking-[.3em] text-sun;}
+      .invite-code-card small {@apply text-xs text-navy/50;}
+      .invite-change-room {@apply mt-1 text-sm font-bold text-white/80 underline hover:text-white;}
+
+      /* Turma */
+      .room-layout {@apply grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px];}
+      .game-panel {@apply min-w-0;}
+      .phase-header {@apply flex flex-wrap items-center justify-between gap-3;}
+      .phase-room-code {@apply flex items-center gap-2;}
+      .phase-room-code > span {@apply text-xs font-bold uppercase text-navy/50;}
+      .room-code-display {@apply flex items-center gap-1 rounded-xl bg-sky-50 py-1 pl-3 pr-1 ring-1 ring-royal/10;}
+      .room-code-display strong {@apply font-display text-xl tracking-[.2em] text-royal;}
+      .invite-private-label {@apply px-2 text-xs font-bold text-navy/50;}
+      .room-header-actions {@apply mt-4 flex flex-wrap gap-2;}
+      .session-action-bar {@apply mt-4 flex flex-wrap justify-end gap-2;}
+      .game-content {@apply mt-5 min-w-0;}
+      .room-side-column {@apply grid gap-5 lg:sticky lg:top-20;}
+      .players-panel-header {@apply flex items-center justify-between gap-2;}
+      .players-panel-header h2 {@apply font-display text-xl font-extrabold;}
+      .player-count {@apply rounded-full bg-sky-100 px-2.5 py-0.5 text-sm font-bold text-royal;}
+      .player-leading {@apply flex min-w-0 items-center gap-2;}
+      .player-position {@apply grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white text-xs font-bold text-navy/60 ring-1 ring-royal/10;}
+      .player-trailing {@apply flex shrink-0 items-center gap-1;}
+      .voice-icon-button {@apply grid h-8 w-8 place-items-center rounded-lg bg-white text-royal ring-1 ring-royal/15 transition hover:bg-sky-100 disabled:opacity-40;}
+      .voice-icon-button .hi {@apply h-4 w-4;}
+      .voice-icon-button.muted {@apply bg-red-50 text-red-500 ring-red-200;}
+      .empty-note {@apply rounded-2xl border-2 border-dashed border-sky-200 p-4 text-center text-sm text-navy/50;}
+      .review-content-panel, .lobby-content-panel {@apply mt-5;}
+
+      /* Lobby e estados */
+      .center-state {@apply grid place-items-center py-6 text-center;}
+      .center-state-inner {@apply grid w-full max-w-xl justify-items-center gap-3;}
+      .center-state-inner h2 {@apply font-display text-3xl font-extrabold;}
+      .center-state-inner p {@apply text-navy/60;}
+      .wide-finish {@apply max-w-2xl;}
+      .lobby-mascot {@apply w-32 animate-float drop-shadow-[0_16px_20px_rgba(13,54,255,.25)];}
+      .lobby-mascot.small-mascot {@apply w-24;}
+      .settings-summary {@apply grid w-full grid-cols-2 gap-2 md:grid-cols-4;}
+      .summary-item {@apply rounded-2xl bg-sky-50 p-3 ring-1 ring-royal/10;}
+      .summary-item span {@apply block text-xs font-bold uppercase text-navy/50;}
+      .summary-item strong {@apply font-display text-lg;}
+      .owner-actions {@apply mt-2 flex flex-wrap justify-center gap-2;}
+      .status-chip {@apply inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 text-sm font-bold text-royal;}
+      .status-chip.green {@apply bg-emerald-100 text-emerald-700;}
+      .completion-meter {@apply rounded-2xl bg-sky-50 px-5 py-3;}
+      .completion-meter strong {@apply block font-display text-3xl text-royal;}
+      .completion-meter span {@apply text-sm text-navy/60;}
+
+      /* Conteúdo do lobby */
+      .lobby-content-manager {@apply grid gap-5;}
+      .lobby-content-heading, .lobby-preview-heading {@apply flex flex-wrap items-end justify-between gap-2;}
+      .lobby-content-heading h3, .lobby-preview-heading h3 {@apply font-display text-2xl font-extrabold;}
+      .content-status {@apply max-w-full truncate rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-royal;}
+      .content-manager-grid {@apply grid gap-4 sm:grid-cols-2;}
+      .content-manager-actions {@apply flex justify-end;}
+      .lobby-preview-block {@apply grid gap-3 border-t border-sky-100 pt-5;}
+      .question-builder {@apply grid gap-4;}
+      .type-switch {@apply grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 ring-1 ring-royal/10;}
+      .type-switch button {@apply rounded-xl py-2 font-bold text-navy/60 transition;}
+      .type-switch button.active {@apply bg-royal text-white;}
+      .math-input-hint {@apply text-xs text-navy/50;}
+      .numeric-control {@apply flex items-stretch gap-1.5;}
+      .numeric-step {@apply grid w-11 shrink-0 place-items-center rounded-xl border-2 border-sky-200 bg-white text-xl font-bold text-royal transition hover:bg-sky-100;}
+      .numeric-input-shell {@apply flex flex-1 items-center rounded-xl border-2 border-sky-200 bg-white px-3 focus-within:border-royal;}
+      .numeric-input-shell input {@apply w-full min-w-0 bg-transparent py-2.5 text-center font-bold outline-none;}
+      .numeric-input-shell span {@apply text-sm text-navy/50;}
+      .options-list {@apply grid gap-2;}
+      .option-edit-row {@apply grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2;}
+      .option-radio input {@apply h-6 w-6 cursor-pointer appearance-none rounded-full border-2 border-sky-200 bg-white transition checked:border-[7px] checked:border-sun-500;}
+      .remove-option {@apply grid h-9 w-9 place-items-center rounded-xl font-bold text-navy/40 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-30;}
+      .add-option-row {@apply mt-2 flex flex-wrap items-center gap-3;}
+      .correct-answer-reminder {@apply text-xs font-semibold text-sun-500;}
+      .owner-question-bank {@apply grid gap-3;}
+      .owner-question-card {@apply flex items-start justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-royal/10;}
+      .owner-question-main {@apply grid min-w-0 gap-2;}
+      .owner-question-tags {@apply flex flex-wrap gap-1.5;}
+      .mini-badge {@apply rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-royal;}
+      .question-points-badge {@apply bg-sun/25 text-navy;}
+      .owner-question-title {@apply flex gap-2 font-semibold;}
+      .question-preview-options {@apply grid gap-1 text-sm sm:grid-cols-2;}
+      .question-preview-options span {@apply flex gap-1.5;}
+      .question-preview-type-note {@apply text-xs text-navy/50;}
+      .pdf-preview-placeholder {@apply p-6 text-center text-sm text-navy/50;}
+
+      /* Contagem e questão */
+      .countdown-stage {@apply grid place-items-center gap-2 py-10 text-center;}
+      .countdown-mascot {@apply w-28 animate-float;}
+      .countdown-number {@apply font-display text-8xl font-extrabold text-royal;}
+      .countdown-number.pulse {@apply animate-pop;}
+      .question-wrap {@apply grid gap-4;}
+      .question-meta {@apply flex justify-between gap-2 text-sm font-bold text-navy/50;}
+      .question-topline {@apply flex justify-end;}
+      .timer {@apply inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-3 py-1 font-display text-lg font-bold tabular-nums text-royal;}
+      .timer.danger {@apply animate-pulse bg-red-100 text-red-600;}
+      .question-title {@apply rounded-2xl bg-sky-50 p-5 font-display text-2xl font-bold ring-1 ring-royal/10;}
+      .answer-options {@apply grid gap-2 sm:grid-cols-2;}
+      .answer-option {@apply flex items-center gap-3 rounded-2xl border-2 border-sky-200 bg-white p-3 text-left font-semibold transition hover:border-royal/50 hover:bg-sky-50;}
+      .answer-option.selected {@apply border-royal bg-royal/5 shadow-pop-sm;}
+      .answer-letter {@apply grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-100 font-display font-bold text-royal;}
+      .answer-option.selected .answer-letter {@apply bg-royal text-white;}
+      .answer-footer {@apply flex justify-end;}
+      .math-response-wrap {@apply grid gap-2;}
+      .math-multiline-editor, .owner-option-math {@apply rounded-2xl border-2 border-sky-200 bg-white p-2 transition focus-within:border-royal focus-within:ring-4 focus-within:ring-royal/10;}
+
+      /* PDF */
+      .pdf-activity-layout {@apply grid gap-4;}
+      .pdf-viewer-card {@apply grid gap-3 rounded-2xl bg-sky-50 p-3 ring-1 ring-royal/10;}
+      .pdf-viewer-head {@apply flex flex-wrap items-center justify-between gap-2;}
+      .pdf-viewer-head strong {@apply block truncate font-bold;}
+      .pdf-answer-card {@apply grid gap-4 rounded-2xl bg-white p-4 ring-1 ring-royal/10;}
+      .pdf-answer-head {@apply flex items-end justify-between gap-2;}
+      .pdf-answer-head h2 {@apply font-display text-2xl font-extrabold;}
+      .pdf-answer-counter {@apply text-sm font-bold text-navy/50;}
+      .pdf-single-field-wrap, .math-pdf-field {@apply grid gap-1.5;}
+      .math-pdf-field > span {@apply text-sm font-bold text-navy/70;}
+      .pdf-answer-navigation {@apply flex flex-wrap items-center justify-between gap-3;}
+      .pdf-question-dots {@apply flex flex-1 flex-wrap justify-center gap-1.5;}
+      .pdf-question-dot {@apply grid h-8 w-8 place-items-center rounded-lg bg-sky-100 text-sm font-bold text-navy/60 transition;}
+      .pdf-question-dot.answered {@apply bg-sun/40 text-navy;}
+      .pdf-question-dot.active {@apply bg-royal text-white;}
+      .qlash-pdf-viewer {@apply block min-h-[320px];}
+      .custom-pdf-shell {@apply flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-royal/10;}
+      .custom-pdf-shell.is-expanded, .custom-pdf-shell:fullscreen {@apply fixed inset-0 z-[70] rounded-none;}
+      .custom-pdf-toolbar {@apply flex flex-wrap items-center justify-between gap-2 border-b border-sky-100 p-2;}
+      .custom-pdf-file {@apply flex min-w-0 items-center gap-2;}
+      .custom-pdf-label {@apply rounded-lg bg-red-500 px-2 py-1 text-xs font-bold text-white;}
+      .custom-pdf-file-copy {@apply grid min-w-0;}
+      .custom-pdf-file-copy strong {@apply truncate text-sm;}
+      .custom-pdf-file-copy span {@apply text-xs text-navy/50;}
+      .custom-pdf-nav, .custom-pdf-controls {@apply flex flex-wrap items-center gap-1;}
+      .pdf-control-button {@apply rounded-lg bg-sky-100 px-3 py-1.5 text-sm font-bold text-royal transition hover:bg-sky-200;}
+      .pdf-control-button.compact {@apply w-8 px-0 text-lg leading-none;}
+      .custom-pdf-page-field {@apply flex items-center gap-1 text-sm;}
+      .custom-pdf-page-field span {@apply hidden sm:inline;}
+      .custom-pdf-page-field input {@apply w-10 rounded-md border border-sky-200 py-1 text-center;}
+      .custom-pdf-page-field small {@apply text-navy/50;}
+      .custom-pdf-zoom {@apply w-12 text-center text-sm font-bold;}
+      .custom-pdf-progress {@apply h-1 bg-sky-100;}
+      .custom-pdf-progress span {@apply block h-full w-0 bg-brand transition-all;}
+      .custom-pdf-stage {@apply max-h-[75vh] overflow-auto bg-sky-50 p-2;}
+      .custom-pdf-shell.is-expanded .custom-pdf-stage, .custom-pdf-shell:fullscreen .custom-pdf-stage {@apply max-h-none flex-1;}
+      .custom-pdf-page-frame {@apply grid min-h-[300px] place-items-center;}
+      .custom-pdf-loading {@apply flex-col items-center gap-2 text-sm text-navy/60;}
+      .custom-pdf-canvas {@apply mx-auto max-w-none rounded shadow-soft;}
+      .custom-pdf-error {@apply grid gap-1 p-6 text-center text-navy/60;}
+      .custom-pdf-error strong {@apply text-navy;}
+      .pdf-loading-spinner, .spinner {@apply h-8 w-8 animate-spin rounded-full border-4 border-sky-200 border-t-royal;}
+      .spinner-wrap {@apply grid place-items-center gap-2 py-10 text-navy/60;}
+
+      /* Avaliação */
+      .peer-review-page, .peer-review-dynamic, .peer-review-groups {@apply grid gap-5;}
+      .peer-review-intro {@apply flex flex-wrap items-end justify-between gap-4;}
+      .peer-review-intro h2 {@apply font-display text-3xl font-extrabold;}
+      .peer-review-intro p {@apply text-navy/60;}
+      .review-progress {@apply rounded-2xl bg-sky-50 px-4 py-2 text-center;}
+      .review-progress strong {@apply block font-display text-2xl text-royal;}
+      .review-progress span {@apply text-xs text-navy/60;}
+      .peer-review-group {@apply grid gap-3 rounded-2xl bg-sky-50 p-4 ring-1 ring-royal/10;}
+      .peer-review-question-head {@apply grid gap-1;}
+      .peer-review-question-head > span {@apply text-xs font-bold uppercase text-navy/50;}
+      .peer-review-answer-grid {@apply grid gap-3 md:grid-cols-2;}
+      .peer-answer-card {@apply grid gap-3 rounded-2xl bg-white p-4 ring-1 ring-royal/10;}
+      .peer-answer-card.my-answer {@apply ring-2 ring-sun;}
+      .peer-answer-card.empty-answer {@apply opacity-70;}
+      .peer-answer-head {@apply flex items-center justify-between gap-2;}
+      .peer-answer-content {@apply min-h-[2.5rem];}
+      .empty-answer-label {@apply text-sm italic text-navy/40;}
+      .peer-answer-vote-summary {@apply flex gap-3 text-xs font-bold text-navy/50;}
+      .peer-answer-actions {@apply grid grid-cols-2 gap-2;}
+      .review-vote-button {@apply rounded-xl border-2 py-2 font-bold transition;}
+      .review-vote-button.correct {@apply border-emerald-300 text-emerald-700 hover:bg-emerald-50;}
+      .review-vote-button.correct.active {@apply border-emerald-600 bg-emerald-500 text-white;}
+      .review-vote-button.incorrect {@apply border-red-300 text-red-600 hover:bg-red-50;}
+      .review-vote-button.incorrect.active {@apply border-red-600 bg-red-500 text-white;}
+      .peer-answer-status {@apply text-xs font-semibold text-navy/50;}
+      .review-waiting-note {@apply rounded-2xl bg-sun/15 p-3 text-center text-sm font-semibold;}
+      .math-review-lines {@apply grid gap-1;}
+      .review-empty-line {@apply block h-3;}
+      .review-pdf-question-title {@apply font-display text-lg;}
+
+      /* Fim */
+      .ranking {@apply grid w-full gap-2;}
+      .rank-row {@apply flex items-center gap-3 rounded-2xl bg-sky-50 px-4 py-3 font-bold first:bg-sunny;}
+      .rank-pos {@apply w-8 text-left;}
+      .rank-score {@apply ml-auto text-royal;}
+
+      /* Diálogos */
+      .settings-dialog {@apply m-auto max-h-[calc(100dvh-2rem)] w-[min(720px,calc(100vw-1.5rem))] rounded-3xl bg-white p-0 text-navy shadow-2xl;}
+      .settings-dialog.compact-dialog {@apply w-[min(460px,calc(100vw-1.5rem))];}
+      .dialog-shell {@apply flex max-h-[calc(100dvh-2rem)] flex-col;}
+      .dialog-header {@apply flex items-start justify-between gap-3 border-b border-sky-100 p-5;}
+      .dialog-header h2 {@apply font-display text-2xl font-extrabold;}
+      .dialog-close {@apply rounded-xl px-3 py-1.5 text-sm font-bold text-navy/60 hover:bg-sky-100;}
+      .dialog-content {@apply grid gap-5 overflow-y-auto p-5;}
+      .dialog-footer {@apply flex flex-wrap justify-end gap-2 border-t border-sky-100 p-4;}
+      .settings-section {@apply grid gap-3;}
+      .settings-section-heading {@apply grid;}
+      .settings-section-heading strong {@apply font-bold;}
+      .settings-section-heading span {@apply text-sm text-navy/60;}
+      .activity-mode-grid, .custom-radio-grid {@apply grid gap-2 sm:grid-cols-2;}
+      .mode-card, .custom-radio-card {@apply relative flex cursor-pointer items-start gap-3 rounded-2xl border-2 border-sky-200 bg-white p-4 transition hover:border-royal/40;}
+      .mode-card:has(input:checked), .custom-radio-card:has(input:checked) {@apply border-royal bg-royal/5;}
+      .mode-card input, .custom-radio-card input {@apply sr-only;}
+      .mode-card div strong, .custom-radio-card div strong, .switch-card div strong {@apply block;}
+      .mode-card div span, .custom-radio-card div span, .switch-card div span {@apply block text-sm text-navy/60;}
+      .custom-radio-indicator {@apply mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 border-sky-200 transition;}
+      .mode-card:has(input:checked) .custom-radio-indicator, .custom-radio-card:has(input:checked) .custom-radio-indicator {@apply border-[6px] border-royal;}
+      .mode-card:has(input:focus-visible), .custom-radio-card:has(input:focus-visible) {@apply ring-4 ring-sun/40;}
+      .switch-card {@apply flex cursor-pointer items-center justify-between gap-4 rounded-2xl border-2 border-sky-200 bg-white p-4 transition;}
+      .switch-card:has(input:checked) {@apply border-royal/40;}
+      .switch-card input[type="checkbox"] {@apply relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-sky-200 transition checked:bg-royal focus-visible:ring-4 focus-visible:ring-sun/40;}
+      .switch-card input[type="checkbox"]::after {@apply absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition content-[''];}
+      .switch-card input[type="checkbox"]:checked::after {@apply translate-x-5;}
+      .settings-options-three {@apply grid gap-2 md:grid-cols-3;}
+      .rhythm-card {@apply items-start;}
+      .timer-fields-inline {@apply grid gap-3 sm:grid-cols-2;}
+      .is-disabled {@apply pointer-events-none opacity-50;}
+      .settings-danger-zone {@apply rounded-2xl bg-red-50 p-4 ring-1 ring-red-200;}
+      .close-room-warning {@apply text-navy/70;}
+
+      /* Nome da turma com edição */
+      .set-name {@apply flex h-14 items-center gap-2 rounded-xl bg-sky-50 pl-4 pr-2;}
+      .set-name-text {@apply min-w-0 flex-1 truncate font-display text-xl font-bold text-navy;}
+      .set-name-input {@apply hidden min-w-0 flex-1;}
+      .set-name-input input {@apply w-full bg-transparent font-display text-xl font-bold text-navy outline-none placeholder:text-navy/30;}
+      .set-name[data-editing="true"] {@apply bg-white ring-2 ring-royal;}
+      .set-name[data-editing="true"] .set-name-text {@apply hidden;}
+      .set-name[data-editing="true"] .set-name-input {@apply block;}
+      .set-name-edit {@apply grid h-10 w-10 shrink-0 place-items-center rounded-lg text-navy/50 transition hover:bg-white hover:text-royal;}
+      .set-name[data-editing="true"] .set-name-edit {@apply bg-royal text-white hover:bg-royal hover:text-white;}
+
+      /* Confirmações (fechar turma / encerrar partida) */
+      .confirm-dialog {@apply m-auto w-[min(440px,calc(100vw-2rem))] overflow-hidden rounded-3xl bg-white p-0 text-navy shadow-2xl;}
+      .confirm-dialog[open] {@apply animate-pop;}
+      .confirm-body {@apply p-6;}
+      .confirm-head {@apply flex items-start gap-4;}
+      .confirm-icon {@apply grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-red-50 text-red-600;}
+      .confirm-icon-warn {@apply bg-sun/20 text-sun-500;}
+      .confirm-head h2 {@apply font-display text-2xl font-extrabold leading-tight;}
+      .confirm-head p {@apply mt-1.5 text-sm leading-relaxed text-navy/60;}
+      .confirm-warning {@apply mt-5 flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700;}
+      .confirm-actions {@apply flex gap-2 border-t border-sky-100 bg-sky-50/60 px-6 py-4 sm:justify-end;}
+      .confirm-actions > button {@apply h-11 flex-1 rounded-xl px-5 font-bold transition sm:flex-none;}
+      .confirm-danger {@apply bg-red-600 text-white hover:bg-red-700 disabled:opacity-60;}
+      .confirm-cancel {@apply bg-white text-navy ring-1 ring-navy/10 outline-none hover:bg-sky-50 focus-visible:ring-2 focus-visible:ring-royal;}
+
+      /* Lobby */
+      .lobby-page {@apply grid gap-5;}
+      .lobby-hero {@apply flex items-center gap-4 rounded-2xl bg-navy p-5 text-white sm:gap-5 sm:p-6;}
+      .lobby-hero-mascot {@apply w-20 shrink-0 animate-float drop-shadow-[0_10px_14px_rgba(0,0,0,.4)] sm:w-24;}
+      .lobby-hero h2 {@apply font-display text-2xl font-extrabold leading-tight sm:text-3xl;}
+      .lobby-hero p {@apply mt-1 text-sm text-white/70 sm:text-base;}
+      .lobby-stats {@apply grid grid-cols-2 gap-2 md:grid-cols-4;}
+      .lobby-stat {@apply flex items-center gap-3 rounded-2xl bg-sky-50 p-3;}
+      .lobby-stat-icon {@apply grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-royal shadow-sm;}
+      .lobby-stat div {@apply min-w-0;}
+      .lobby-stat div span {@apply block text-xs font-semibold text-navy/50;}
+      .lobby-stat strong {@apply block truncate text-sm font-bold text-navy;}
+      .lobby-cta {@apply flex flex-col items-center gap-3 sm:flex-row sm:justify-between;}
+      .lobby-start {@apply h-14 w-full rounded-xl bg-sunny font-display text-xl font-extrabold text-navy shadow-[0_4px_0_0_#0b0449] transition hover:brightness-105 active:translate-y-1 active:shadow-none disabled:opacity-60;}
+      .lobby-waiting {@apply flex items-center gap-2 text-sm font-semibold text-navy/60;}
+      .lobby-leave {@apply rounded-xl px-4 py-2 text-sm font-bold text-red-600 transition hover:bg-red-50;}
+
+      #roomView.active {@apply py-6 md:py-8;}
+      .room-header-actions .btn {@apply translate-y-0 rounded-xl border-0 bg-sky-100 px-3 py-2 font-sans text-sm font-semibold text-navy shadow-none hover:translate-y-0 hover:bg-sky-200;}
+      .room-header-actions .btn .hi {@apply h-4 w-4;}
+      .room-header-actions .btn-primary {@apply bg-navy text-white hover:bg-navy-700;}
+      /* Cabeçalho da fase */
+      .phase-title {@apply grid min-w-0;}
+      .phase-title span {@apply flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-royal;}
+      .phase-title strong {@apply truncate font-display text-2xl font-extrabold leading-tight sm:text-3xl;}
+
+      /* Jogadores e voz */
+      .players-panel {@apply p-4 sm:p-5;}
+      .players-panel-header h2 {@apply text-lg;}
+      .player-list {@apply mt-3 grid gap-0.5;}
+      .player-row {@apply flex h-12 items-center gap-2.5 rounded-xl px-2 transition hover:bg-sky-50;}
+      .player-row.is-me {@apply bg-sky-50;}
+      .player-avatar {@apply grid h-8 w-8 shrink-0 place-items-center rounded-full font-sans text-sm font-bold leading-none transition-shadow;}
+      .player-row.voice-speaking .player-avatar {@apply ring-[3px] ring-emerald-400 ring-offset-2 ring-offset-white;}
+      .player-name {@apply truncate text-[15px] font-semibold text-navy;}
+      .player-owner .hi {@apply h-3.5 w-3.5 text-sun-500;}
+      .player-you {@apply shrink-0 text-xs font-medium text-navy/40;}
+      .player-spacer {@apply flex-1;}
+      .player-score {@apply shrink-0 font-display text-sm font-bold text-royal;}
+      .player-voice {@apply grid h-8 w-8 shrink-0 place-items-center rounded-lg text-navy/40 transition;}
+      .player-voice .hi {@apply h-4 w-4;}
+      .player-voice.off {@apply text-navy/25;}
+      .player-voice.muted {@apply bg-red-50 text-red-500;}
+      button.player-voice:hover {@apply bg-white text-navy;}
+      button.player-voice.muted:hover {@apply bg-red-100 text-red-600;}
+      .voice-bar {@apply mt-3 flex items-center gap-2 border-t border-sky-100 pt-3;}
+      .voice-info {@apply flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-emerald-700;}
+      .voice-dot {@apply h-2 w-2 shrink-0 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,.2)];}
+      .voice-btn {@apply grid h-10 w-10 place-items-center rounded-xl bg-sky-100 text-navy transition hover:bg-sky-200;}
+      .voice-btn .hi {@apply h-5 w-5;}
+      .voice-btn.off {@apply bg-red-50 text-red-500 hover:bg-red-100;}
+      .voice-join {@apply flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-bold text-white transition hover:bg-emerald-600;}
+
+      /* Configurações compactas */
+      .settings-dialog:not(.compact-dialog) {@apply w-[min(520px,calc(100vw-1.5rem))];}
+      .set-group {@apply grid;}
+      .set-group-title {@apply mb-1 text-[11px] font-extrabold uppercase tracking-[.15em] text-navy/40;}
+      .set-row {@apply flex min-h-[56px] items-center justify-between gap-3 border-b border-sky-100 py-2 last:border-0;}
+      label.set-row {@apply cursor-pointer;}
+      .set-label {@apply flex min-w-0 cursor-pointer items-center gap-3 font-semibold text-navy;}
+      .set-label > .hi {@apply h-5 w-5 shrink-0 text-navy/40;}
+      .set-controls {@apply flex items-center gap-3;}
+      .seg {@apply inline-grid shrink-0 grid-flow-col rounded-xl bg-sky-100 p-1;}
+      .seg label {@apply cursor-pointer rounded-lg px-3 py-1.5 text-sm font-bold text-navy/50 transition hover:text-navy;}
+      .seg label:has(input:checked) {@apply bg-white text-navy shadow-sm;}
+      .seg label:has(input:focus-visible) {@apply ring-2 ring-royal;}
+      .seg input {@apply sr-only;}
+      .toggle {@apply relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-sky-200 transition checked:bg-royal focus-visible:ring-4 focus-visible:ring-royal/20 disabled:cursor-not-allowed;}
+      .toggle::after {@apply absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition content-[''];}
+      .toggle:checked::after {@apply translate-x-5;}
+      .set-num {@apply flex items-center gap-1;}
+      .set-num.is-disabled {@apply hidden;}
+      .set-num .numeric-step {@apply h-9 w-9 rounded-lg border-0 bg-sky-100 text-lg;}
+      .set-num .numeric-input-shell {@apply h-9 w-[4.5rem] flex-none rounded-lg border-0 bg-sky-50 px-2;}
+      .set-num .numeric-input-shell input {@apply py-0 text-sm;}
+      .set-num .numeric-input-shell span {@apply text-xs;}
+      .set-password {@apply -mt-1 mb-2 grid gap-1;}
+      .set-password input {@apply h-12 w-full rounded-xl border-2 border-transparent bg-sky-50 px-4 text-base text-navy outline-none transition placeholder:text-navy/35 focus:border-royal focus:bg-white focus:ring-4 focus:ring-royal/10;}
+      .set-password small {@apply px-1 text-xs text-navy/50;}
+      .set-danger {@apply mt-2 inline-flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold text-red-600 transition hover:bg-red-50;}
+      .dialog-close {@apply grid h-10 w-10 place-items-center p-0;}
+      /* Turma encerrada e avisos */
+      .room-closed-overlay {@apply fixed inset-0 z-[80] grid place-items-center bg-navy/70 p-4 backdrop-blur-sm;}
+      .room-closed-card {@apply grid max-w-md justify-items-center gap-3 rounded-3xl bg-white p-8 text-center shadow-2xl;}
+      .room-closed-card h2 {@apply font-display text-2xl font-extrabold;}
+      .room-closed-card p {@apply text-navy/60;}
+      .room-closed-mascot {@apply w-28 animate-float;}
+      .toast-container {@apply pointer-events-none fixed left-1/2 z-[90] grid w-[min(420px,calc(100vw-2rem))] -translate-x-1/2 gap-2;}
+      .toast {@apply animate-pop rounded-2xl border-2 border-navy bg-white px-4 py-3 font-semibold shadow-pop-sm;}
+      .toast.success {@apply bg-emerald-50 text-emerald-800;}
+      .toast.error {@apply bg-red-50 text-red-700;}
+
+      /* Rodapé */
+      .site-footer {@apply mt-12 bg-navy text-white/70;}
+      .site-footer-row {@apply flex flex-col gap-3 py-6 text-sm md:flex-row md:items-center md:justify-between;}
+      .site-footer-nav {@apply flex flex-wrap gap-x-5 gap-y-2;}
+      .site-footer-nav a {@apply hover:text-white;}
+
+      /* Editor de texto + fórmulas (js/rich-editor.js) */
+      .rich-editor {@apply flex flex-col gap-1.5;}
+      .rich-editor-input {@apply relative min-h-[46px] cursor-text whitespace-pre-wrap break-words px-2 py-1.5 text-[1.05rem] leading-[1.7] text-navy caret-royal outline-none;}
+      .math-multiline-editor .rich-editor-input {@apply min-h-[70px];}
+      .math-multiline-editor-large .rich-editor-input {@apply min-h-[110px];}
+      .rich-editor[data-rich-editor="single"] {@apply flex-row items-center;}
+      .rich-editor[data-rich-editor="single"] .rich-editor-input {@apply min-h-[40px] min-w-0 flex-1 overflow-x-auto whitespace-nowrap;}
+      .rich-editor[data-rich-editor="single"] [data-rich-kb-toggle] {@apply hidden;}
+      .rich-editor-input.is-empty::before {@apply pointer-events-none absolute text-navy/35 content-[attr(data-placeholder)];}
+      .rich-editor-bar {@apply flex flex-wrap justify-end gap-1.5;}
+      .rich-editor-btn {@apply inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap rounded-full bg-sky-100 px-3 py-1 text-sm font-bold text-royal transition hover:bg-sky-200;}
+      .rich-editor-btn[aria-pressed="true"] {@apply bg-royal text-white;}
+      .rich-editor-math {@apply mx-0.5 inline-block min-w-[1.4em] rounded-lg bg-royal/10 px-1.5 align-middle outline outline-1 outline-dashed outline-royal/40;}
+      .rich-editor-math:focus-within {@apply bg-royal/15 outline outline-royal;}
+      .rich-display {@apply inline leading-relaxed;}
+      .question-title .rich-display {@apply block;}
+      .rich-display-math {@apply inline-block align-middle;}
+
+      /* Teclado matemático */
+      .rich-kb {@apply fixed inset-x-0 bottom-0 z-[60] mx-auto flex max-w-4xl select-none flex-col gap-1.5 rounded-t-3xl border-2 border-b-0 border-navy bg-white p-2 pb-[calc(.5rem+env(safe-area-inset-bottom))] shadow-[0_-12px_40px_rgba(11,4,73,.25)];}
+      .rich-kb-head {@apply flex items-center gap-1.5;}
+      .rich-kb-tabs {@apply flex [scrollbar-width:none] flex-1 gap-1 overflow-x-auto;}
+      .rich-kb button {@apply touch-manipulation transition active:scale-95;}
+      .rich-kb-tab {@apply shrink-0 rounded-xl px-3 py-1.5 text-sm font-bold text-navy/60;}
+      .rich-kb-tab.active {@apply bg-royal text-white;}
+      .rich-kb-close {@apply grid h-8 w-9 shrink-0 place-items-center rounded-xl bg-sky-100 font-bold text-navy/70;}
+      .rich-kb-keys {@apply grid max-h-[30vh] grid-cols-6 gap-1.5 overflow-y-auto sm:grid-cols-[repeat(auto-fill,minmax(56px,1fr))];}
+      .rich-kb-key {@apply grid h-11 place-items-center rounded-xl bg-navy font-serif text-lg text-white hover:bg-navy-700;}
+      .rich-kb-controls {@apply grid grid-cols-[48px_48px_48px_1fr] gap-1.5;}
+      .rich-kb.in-formula .rich-kb-controls {@apply grid-cols-[48px_48px_48px_1fr_1fr];}
+      .rich-kb-controls button {@apply h-10 rounded-xl bg-sky-100 text-base font-bold text-royal;}
+      .rich-kb-controls .rich-kb-wide {@apply text-sm;}
+      .rich-kb-exit {@apply hidden;}
+      .rich-kb.in-formula .rich-kb-exit {@apply block bg-sunny text-navy;}
+    }
+  </style>
+  <link rel="stylesheet" href="./css/style.css">
 </head>
 
-<body class="arena-body">
-  <div class="bg-orb bg-orb-one"></div>
-  <div class="bg-orb bg-orb-two"></div>
+<body class="min-h-screen bg-sky-50 font-sans text-navy antialiased">
 
   <header class="site-header arena-topbar">
     <div class="shell header-row">
-      <a class="brand-link arena-brand" href="./index.html" aria-label="Voltar para o início do QLashh">
-        <img class="brand-wordmark arena-wordmark" src="./assets/qlash-logo.png" alt="QLashh">
+      <a class="brand-link arena-brand" href="./index.html" aria-label="Voltar para o início da Turma">
+        <img class="brand-wordmark arena-wordmark" src="./assets/turma-logo.png" alt="Turma">
       </a>
       <div id="authArea" class="auth-area"></div>
     </div>
@@ -30,73 +521,73 @@
 
   <main class="shell arena-shell" aria-live="polite">
     <section id="homeView" class="view active">
-      <div class="arena-entry-wrap">
-        <div class="arena-heading">
-          <span class="eyebrow">QLASH ARENA</span>
-          <h1>Entre na partida.</h1>
-          <p>Entre com um código ou crie sua própria sala.</p>
+      <div class="arena-home-bg" aria-hidden="true">
+        <div class="arena-stage-dots"></div>
+        <div class="absolute -left-32 top-10 h-[28rem] w-[28rem] rounded-full bg-royal/45 blur-3xl"></div>
+        <div class="absolute -bottom-40 right-0 h-[30rem] w-[30rem] rounded-full bg-royal/35 blur-3xl"></div>
+      </div>
+
+      <div class="arena-home">
+        <div class="arena-stage" aria-hidden="true">
+          <div id="homeBubble" class="arena-stage-bubble">Cola o código que te mandaram que eu te levo pra turma!</div>
+          <img src="./assets/turma-mascot.png" alt="" class="arena-stage-mascot">
+          <div class="arena-stage-shadow"></div>
         </div>
 
-        <section class="entry-card panel">
-          <div id="entryGoogleArea" class="entry-google-area"></div>
-
-          <div class="tabs tabs-large" role="tablist" aria-label="Entrar ou criar sala">
-            <button class="tab active" data-home-tab="join" type="button">Entrar em sala</button>
-            <button class="tab" data-home-tab="create" type="button">Criar sala</button>
-          </div>
-
+        <div class="arena-card">
+          <!-- ENTRAR -->
           <div id="joinPanel" class="tab-panel active">
-            <div class="form-heading simple-heading">
-              <div>
-                <span class="kicker">ENTRAR</span>
-                <h2 id="joinPanelTitle">Use o código da sala</h2>
-              </div>
-            </div>
-            <form id="joinForm" autocomplete="off" class="form-stack form-stack-room">
-              <label id="joinCodeInputGroup" class="field-group">
-                <span>Código da sala</span>
-                <input id="joinCode" name="code" maxlength="6" autocomplete="off" inputmode="text" placeholder="A7K9Q2"
-                  required>
+            <h1 class="arena-title">Entre na partida</h1>
+            <p class="arena-sub">Digite o código que a turma te mandou.</p>
+            <h2 id="joinPanelTitle" class="sr-only">Use o código da turma</h2>
+            <form id="joinForm" autocomplete="off" class="arena-form">
+              <label id="joinCodeInputGroup" class="arena-code">
+                <span class="arena-label">Código da turma</span>
+                <div class="code-cells" data-code-cells>
+                  <input id="joinCode" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Código da turma com 6 caracteres" required>
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
               </label>
               <div id="joinCodeInviteCard" class="invite-code-card" hidden aria-live="polite">
-                <span class="invite-code-card-label">Código do convite</span>
+                <span class="invite-code-card-label">Convite para a turma</span>
                 <strong id="joinCodeInviteValue">------</strong>
-                <small>Este código veio pelo link da sala e já está definido.</small>
-                <button id="enterAnotherRoomButton" class="invite-change-room" type="button">Entrar em outra
-                  sala</button>
+                <button id="enterAnotherRoomButton" class="invite-change-room" type="button">Usar outro código</button>
               </div>
-              <label class="field-group">
-                <span>Seu apelido</span>
-                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off"
-                  placeholder="Ex.: Estudante07" required>
+              <label id="joinPasswordGroup" class="arena-field" hidden>
+                <span class="arena-label">Senha da turma <span class="arena-lock">privada</span></span>
+                <input id="joinPassword" name="password" type="password" maxlength="32" autocomplete="off" placeholder="Digite a senha que te passaram">
               </label>
-              <button class="btn btn-primary btn-block btn-large" type="submit">Entrar na sala</button>
+              <label class="arena-field">
+                <span class="arena-label">Seu apelido</span>
+                <input id="joinNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off" placeholder="Como a turma vai te chamar?" required>
+              </label>
+              <button class="arena-go" type="submit">Bora jogar!<span data-hi="arrow-right" class="h-6 w-6"></span></button>
             </form>
+            <div class="arena-or"><span>ou</span></div>
+            <button class="arena-alt" data-home-tab="create" type="button"><span data-hi="plus-circle" class="h-5 w-5"></span>Criar minha turma</button>
+            <p class="arena-help">Primeira vez por aqui? <a href="./index.html#como-funciona">Veja como funciona</a></p>
           </div>
 
+          <!-- CRIAR -->
           <div id="createPanel" class="tab-panel">
-            <div class="form-heading simple-heading">
-              <div>
-                <span class="kicker">CRIAR</span>
-                <h2>Monte uma nova sala</h2>
-              </div>
+            <div class="arena-back-row">
+              <button class="arena-back" data-home-tab="join" type="button" aria-label="Voltar para entrar em uma turma"><span data-hi="arrow-left" class="h-5 w-5"></span></button>
+              <h2 class="arena-title !text-left">Nova turma</h2>
             </div>
-            <form id="createForm" autocomplete="off" class="form-stack form-stack-room">
-              <label class="field-group">
-                <span>Nome da sala</span>
-                <input id="roomName" name="roomName" minlength="3" maxlength="40" autocomplete="off"
-                  placeholder="Ex.: Cálculo II — revisão P1" required>
+            <div id="entryGoogleArea" class="entry-google-area"></div>
+            <form id="createForm" autocomplete="off" class="arena-form">
+              <label class="arena-field">
+                <span class="arena-label">Nome da turma</span>
+                <input id="roomName" name="roomName" minlength="3" maxlength="40" autocomplete="off" placeholder="Ex.: Revisão para a prova de História" required>
               </label>
-              <label class="field-group">
-                <span>Seu apelido</span>
-                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off"
-                  placeholder="Ex.: Estudante07" required>
+              <label class="arena-field">
+                <span class="arena-label">Seu apelido</span>
+                <input id="createNickname" name="nickname" minlength="2" maxlength="18" autocomplete="off" placeholder="Como a turma vai te chamar?" required>
               </label>
-              <button id="createRoomButton" class="btn btn-primary btn-block btn-large" type="submit">Criar
-                sala</button>
+              <button id="createRoomButton" class="arena-go" type="submit">Criar turma</button>
             </form>
           </div>
-        </section>
+        </div>
       </div>
     </section>
 
@@ -104,14 +595,14 @@
       <div class="room-layout">
         <section class="game-panel panel">
           <div id="phaseHeader" class="phase-header"></div>
-          <div id="roomHeaderActions" class="room-header-actions" aria-label="Ações da sala" hidden>
-            <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button">Copiar código</button>
-            <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button">Copiar link</button>
-            <button id="openSettingsButton" class="btn btn-primary btn-small" type="button">Configurações</button>
+          <div id="roomHeaderActions" class="room-header-actions" aria-label="Ações da turma" hidden>
+            <button id="copyCodeButton" class="btn btn-secondary btn-small" type="button"><span data-hi="clipboard-document"></span>Copiar código</button>
+            <button id="copyRoomLinkButton" class="btn btn-secondary btn-small" type="button"><span data-hi="link"></span>Copiar link</button>
+            <button id="openSettingsButton" class="btn btn-primary btn-small" type="button"><span data-hi="cog-6-tooth"></span>Configurações</button>
           </div>
           <div id="sessionActionBar" class="session-action-bar" hidden>
             <button id="endCurrentActivityButton" class="btn btn-danger" type="button" hidden>Encerrar partida</button>
-            <button id="activeLeaveRoomButton" class="btn btn-danger" type="button" hidden>Sair da sala</button>
+            <button id="activeLeaveRoomButton" class="btn btn-danger" type="button" hidden>Sair da turma</button>
           </div>
           <div id="gameContent" class="game-content"></div>
         </section>
@@ -119,10 +610,11 @@
         <div class="room-side-column">
           <aside class="players-panel panel">
             <div class="players-panel-header">
-              <h2>Jogadores na sala</h2>
+              <h2>Jogadores</h2>
               <strong id="playerCountLabel" class="player-count">0/10</strong>
             </div>
             <div id="playerList" class="player-list"></div>
+            <div id="voiceBar" class="voice-bar" hidden></div>
           </aside>
         </div>
       </div>
@@ -134,7 +626,7 @@
 
   <footer class="site-footer arena-site-footer">
     <div class="shell site-footer-row">
-      <p class="site-footer-copy">QLashh · Estudo colaborativo em tempo real.</p>
+      <p class="site-footer-copy">Turma · Estudo colaborativo em tempo real.</p>
       <nav class="site-footer-nav" aria-label="Links institucionais">
         <a href="./index.html">Início</a>
         <a href="./privacidade.html">Privacidade</a>
@@ -143,228 +635,130 @@
     </div>
   </footer>
 
-  <dialog id="settingsDialog" class="settings-dialog settings-dialog-wide">
+  <dialog id="settingsDialog" class="settings-dialog">
     <form method="dialog" class="dialog-shell" id="settingsForm" autocomplete="off">
       <div class="dialog-header">
-        <div>
-          <span class="kicker">CONFIGURAÇÃO</span>
-          <h2>Configurações da sala</h2>
-        </div>
-        <button id="closeSettingsButton" class="dialog-close" value="cancel" aria-label="Fechar configurações"
-          type="button">Fechar</button>
+        <h2>Configurações</h2>
+        <button id="closeSettingsButton" class="dialog-close" value="cancel" aria-label="Fechar configurações" type="button"><span data-hi="x-mark" class="h-6 w-6"></span></button>
       </div>
 
-      <div class="dialog-content form-stack">
-        <label class="field-group">
-          <span>Nome da sala</span>
-          <input id="settingsRoomName" maxlength="40" autocomplete="off" required>
-        </label>
-
-        <section class="settings-section">
-          <div class="settings-section-heading">
-            <strong>Formato da atividade</strong>
-            <span>Escolha como a atividade será conduzida.</span>
-          </div>
-          <div class="activity-mode-grid">
-            <label class="mode-card custom-mode-radio" for="activityModeQuestions">
-              <input id="activityModeQuestions" name="activityMode" type="radio" value="questions" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Banco de questões</strong><span>Use as questões preparadas no lobby da sala.</span></div>
-            </label>
-            <label class="mode-card custom-mode-radio" for="activityModePdf">
-              <input id="activityModePdf" name="activityMode" type="radio" value="pdf" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Atividade em PDF</strong><span>Use o PDF preparado no lobby da sala.</span></div>
-            </label>
-          </div>
-        </section>
-
-        <section id="studentQuestionsSettingsSection" class="settings-section">
-          <div class="settings-section-heading">
-            <strong>Cadastro colaborativo de questões</strong>
-            <span>Disponível apenas no modo Banco de questões.</span>
-          </div>
-          <label id="studentQuestionsSwitchCard" class="switch-card" for="allowStudentQuestions">
-            <div><strong>Permitir estudantes adicionarem questões</strong><span>Cada participante visualiza no lobby
-                apenas as questões que ele próprio cadastrou. As questões dos demais só aparecem durante a
-                atividade.</span></div>
-            <input id="allowStudentQuestions" type="checkbox" autocomplete="off">
+      <div class="dialog-content">
+        <div class="set-name" data-editing="false">
+          <span id="settingsRoomNameText" class="set-name-text"></span>
+          <label class="set-name-input"><span class="sr-only">Nome da turma</span>
+            <input id="settingsRoomName" maxlength="40" autocomplete="off" placeholder="Nome da turma" required>
           </label>
-        </section>
+          <button id="editRoomNameButton" class="set-name-edit" type="button" aria-label="Editar nome da turma" title="Editar nome"><span data-hi="pencil" class="h-5 w-5"></span></button>
+        </div>
 
-        <section class="settings-section">
-          <div class="settings-section-heading">
-            <strong>Canal de voz</strong>
-            <span>Defina se os participantes poderão conversar por áudio dentro da sala.</span>
+        <div class="set-group">
+          <p class="set-group-title">Atividade</p>
+          <div class="set-row">
+            <span class="set-label"><span data-hi="squares-2x2"></span>Formato</span>
+            <div class="seg"><label for="activityModeQuestions"><input id="activityModeQuestions" name="activityMode" type="radio" value="questions" autocomplete="off">Questões</label><label for="activityModePdf"><input id="activityModePdf" name="activityMode" type="radio" value="pdf" autocomplete="off">PDF</label></div>
           </div>
-          <div class="custom-radio-grid">
-            <label class="custom-radio-card" for="voiceAllowed">
-              <input id="voiceAllowed" name="voiceMode" type="radio" value="enabled" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Permitir áudio</strong><span>Libera o canal de voz para os participantes.</span></div>
-            </label>
-            <label class="custom-radio-card" for="voiceDisabled">
-              <input id="voiceDisabled" name="voiceMode" type="radio" value="disabled" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Sem áudio</strong><span>Desativa o canal de voz nesta sala.</span></div>
-            </label>
-          </div>
-        </section>
-
-        <section class="settings-section">
-          <div class="settings-section-heading">
-            <strong>Convites da sala</strong>
-            <span>Defina se os demais jogadores podem compartilhar o código ou o link desta sala.</span>
-          </div>
-          <div class="custom-radio-grid">
-            <label class="custom-radio-card" for="participantInvitesAllowed">
-              <input id="participantInvitesAllowed" name="inviteMode" type="radio" value="enabled" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Permitir convites</strong><span>Todos podem copiar o código e o link da sala.</span></div>
-            </label>
-            <label class="custom-radio-card" for="participantInvitesOwnerOnly">
-              <input id="participantInvitesOwnerOnly" name="inviteMode" type="radio" value="owner-only"
-                autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Somente o criador</strong><span>Apenas o criador pode copiar o código ou o link.</span></div>
-            </label>
-          </div>
-        </section>
-
-        <section class="settings-section">
-          <div class="settings-section-heading">
-            <strong>Entrada após o início</strong>
-            <span>Escolha se novos jogadores podem entrar enquanto a atividade já estiver acontecendo.</span>
-          </div>
-          <div class="custom-radio-grid">
-            <label class="custom-radio-card" for="lateJoinAllowed">
-              <input id="lateJoinAllowed" name="lateJoinMode" type="radio" value="enabled" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Permitir entrada</strong><span>Novos jogadores podem entrar durante a atividade e começam
-                  pelo próprio progresso.</span></div>
-            </label>
-            <label class="custom-radio-card" for="lateJoinBlocked">
-              <input id="lateJoinBlocked" name="lateJoinMode" type="radio" value="blocked" autocomplete="off">
-              <span class="custom-radio-indicator" aria-hidden="true"></span>
-              <div><strong>Bloquear entrada</strong><span>Depois que a atividade começar, somente quem já estava na sala
-                  pode voltar.</span></div>
-            </label>
-          </div>
-        </section>
-
-        <section class="settings-section settings-rhythm-section">
-          <div class="settings-section-heading">
-            <strong>Ritmo da atividade</strong>
-          </div>
-
-          <div class="settings-options settings-options-three">
-            <label id="questionTimerSwitchCard" class="switch-card rhythm-card" for="useAnswerTimer">
-              <div><strong>Tempo por questão</strong><span>Limite individual para cada questão do banco.</span></div>
-              <input id="useAnswerTimer" type="checkbox" autocomplete="off">
-            </label>
-
-            <label class="switch-card rhythm-card" for="scoringEnabled">
-              <div><strong>Pontuação</strong><span>Somar os pontos definidos nas questões.</span></div>
-              <input id="scoringEnabled" type="checkbox" autocomplete="off">
-            </label>
-
-            <label id="pdfTimerSwitchCard" class="switch-card rhythm-card" for="usePdfTimer">
-              <div><strong>Limitar tempo do PDF</strong><span>Defina um tempo total para concluir o PDF.</span></div>
-              <input id="usePdfTimer" type="checkbox" autocomplete="off">
-            </label>
-          </div>
-
-          <div class="timer-fields-inline">
-            <label id="answerTimerValueField" class="field-group timer-value-field compact-number-field">
-              <span>Tempo por questão</span>
-              <div class="numeric-control" data-numeric-control data-min="5" data-max="600" data-step="5">
-                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
-                <div class="numeric-input-shell">
-                  <input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3"
-                    autocomplete="off" required>
-                  <span>s</span>
-                </div>
-                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
+          <label id="studentQuestionsSettingsSection" class="set-row" for="allowStudentQuestions">
+            <span id="studentQuestionsSwitchCard" class="set-label"><span data-hi="pencil-square"></span>Alunos criam questões</span>
+            <input id="allowStudentQuestions" class="toggle" type="checkbox" autocomplete="off">
+          </label>
+          <label id="scoringRow" class="set-row" for="scoringEnabled">
+            <span class="set-label"><span data-hi="trophy"></span>Pontuação</span>
+            <input id="scoringEnabled" class="toggle" type="checkbox" autocomplete="off">
+          </label>
+          <div id="questionTimerSwitchCard" class="set-row">
+            <label class="set-label" for="useAnswerTimer"><span data-hi="clock"></span>Tempo por questão</label>
+            <div class="set-controls">
+              <div id="answerTimerValueField" class="set-num" data-numeric-control data-min="5" data-max="600" data-step="5">
+                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir">−</button>
+                <div class="numeric-input-shell"><input id="settingsAnswerSeconds" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off"  required><span>s</span></div>
+                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar">+</button>
               </div>
-            </label>
-
-            <label id="pdfTimerValueField" class="field-group timer-value-field compact-number-field">
-              <span>Tempo total do PDF</span>
-              <div class="numeric-control" data-numeric-control data-min="1" data-max="180" data-step="5">
-                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir tempo">-</button>
-                <div class="numeric-input-shell">
-                  <input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3"
-                    autocomplete="off" value="30" required>
-                  <span>min</span>
-                </div>
-                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar tempo">+</button>
+              <input id="useAnswerTimer" class="toggle" type="checkbox" autocomplete="off" aria-label="Limitar tempo por questão">
+            </div>
+          </div>
+          <div id="pdfTimerSwitchCard" class="set-row">
+            <label class="set-label" for="usePdfTimer"><span data-hi="clock"></span>Tempo do PDF</label>
+            <div class="set-controls">
+              <div id="pdfTimerValueField" class="set-num" data-numeric-control data-min="1" data-max="180" data-step="5">
+                <button class="numeric-step" type="button" data-numeric-step="-1" aria-label="Diminuir">−</button>
+                <div class="numeric-input-shell"><input id="pdfAnswerMinutes" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" value="30" required><span>min</span></div>
+                <button class="numeric-step" type="button" data-numeric-step="1" aria-label="Aumentar">+</button>
               </div>
-            </label>
+              <input id="usePdfTimer" class="toggle" type="checkbox" autocomplete="off" aria-label="Limitar tempo do PDF">
+            </div>
           </div>
-        </section>
+        </div>
 
-        <section class="settings-section settings-danger-zone">
-          <div class="settings-section-heading">
-            <strong>Encerrar sala</strong>
-            <span>Esta ação remove todos os participantes e apaga os dados desta sala.</span>
+        <div class="set-group">
+          <p class="set-group-title">Turma</p>
+          <div class="set-row">
+            <span class="set-label"><span data-hi="lock-closed"></span>Acesso</span>
+            <div class="seg"><label for="accessPublic"><input id="accessPublic" name="accessMode" type="radio" value="public" autocomplete="off">Pública</label><label for="accessPrivate"><input id="accessPrivate" name="accessMode" type="radio" value="private" autocomplete="off">Privada</label></div>
           </div>
-          <button id="settingsCloseRoomButton" class="btn btn-danger settings-close-room-button" type="button">Fechar
-            sala</button>
-        </section>
+          <label id="accessPasswordField" class="set-password" hidden>
+            <span class="sr-only">Senha da turma</span>
+            <input id="accessPassword" type="text" minlength="4" maxlength="32" autocomplete="off" placeholder="Senha (mín. 4 caracteres)">
+            <small id="accessPasswordHint"></small>
+          </label>
+          <div class="set-row">
+            <span class="set-label"><span data-hi="microphone"></span>Canal de voz</span>
+            <div class="seg"><label for="voiceAllowed"><input id="voiceAllowed" name="voiceMode" type="radio" value="enabled" autocomplete="off">Ligado</label><label for="voiceDisabled"><input id="voiceDisabled" name="voiceMode" type="radio" value="disabled" autocomplete="off">Desligado</label></div>
+          </div>
+          <div class="set-row">
+            <span class="set-label"><span data-hi="user-plus"></span>Entrar após o início</span>
+            <div class="seg"><label for="lateJoinAllowed"><input id="lateJoinAllowed" name="lateJoinMode" type="radio" value="enabled" autocomplete="off">Sim</label><label for="lateJoinBlocked"><input id="lateJoinBlocked" name="lateJoinMode" type="radio" value="blocked" autocomplete="off">Não</label></div>
+          </div>
+        </div>
+
+        <button id="settingsCloseRoomButton" class="set-danger" type="button"><span data-hi="trash" class="h-5 w-5"></span>Fechar turma</button>
       </div>
 
       <div class="dialog-footer">
         <button id="cancelSettingsButton" class="btn btn-secondary" type="button">Cancelar</button>
-        <button id="saveSettingsButton" class="btn btn-primary" type="submit">Salvar configurações</button>
+        <button id="saveSettingsButton" class="btn btn-primary" type="submit">Salvar</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="closeRoomDialog" class="settings-dialog compact-dialog">
-    <div class="dialog-shell close-room-shell">
-      <div class="dialog-header">
+  <dialog id="closeRoomDialog" class="confirm-dialog" aria-labelledby="closeRoomTitle">
+    <div class="confirm-body">
+      <div class="confirm-head">
+        <span class="confirm-icon"><span data-hi="trash" class="h-6 w-6"></span></span>
         <div>
-          <span class="kicker">ENCERRAR SALA</span>
-          <h2>Fechar esta sala?</h2>
+          <h2 id="closeRoomTitle">Fechar a turma?</h2>
+          <p>Todos os jogadores saem e as questões, o PDF e as respostas são apagados.</p>
         </div>
-        <button id="cancelCloseRoomTop" class="dialog-close" type="button">Fechar</button>
       </div>
-      <div class="dialog-content">
-        <p class="close-room-warning">Todos os estudantes serão removidos e os dados desta sala serão apagados.</p>
-      </div>
-      <div class="dialog-footer">
-        <button id="cancelCloseRoomButton" class="btn btn-secondary" type="button">Cancelar</button>
-        <button id="confirmCloseRoomButton" class="btn btn-danger" type="button">Fechar sala</button>
-      </div>
+      <p class="confirm-warning"><span data-hi="exclamation-triangle" class="h-4 w-4"></span>Essa ação não pode ser desfeita.</p>
+    </div>
+    <div class="confirm-actions">
+      <button id="cancelCloseRoomButton" class="confirm-cancel" type="button" autofocus>Cancelar</button>
+      <button id="confirmCloseRoomButton" class="confirm-danger" type="button">Fechar turma</button>
     </div>
   </dialog>
 
-  <dialog id="endActivityDialog" class="settings-dialog compact-dialog">
-    <div class="dialog-shell close-room-shell">
-      <div class="dialog-header">
+  <dialog id="endActivityDialog" class="confirm-dialog" aria-labelledby="endActivityTitle">
+    <div class="confirm-body">
+      <div class="confirm-head">
+        <span class="confirm-icon confirm-icon-warn"><span data-hi="stop-circle" class="h-6 w-6"></span></span>
         <div>
-          <span class="kicker">ENCERRAR PARTIDA</span>
-          <h2>Voltar todos ao lobby?</h2>
+          <h2 id="endActivityTitle">Encerrar a partida?</h2>
+          <p>Todos voltam ao lobby e as respostas desta partida são apagadas. A turma, as questões e o PDF continuam.</p>
         </div>
-        <button id="cancelEndActivityTop" class="dialog-close" type="button">Fechar</button>
       </div>
-      <div class="dialog-content">
-        <p class="close-room-warning">O progresso e as respostas desta sessão serão apagados. A sala, as configurações,
-          o PDF e o banco de questões serão mantidos.</p>
-      </div>
-      <div class="dialog-footer">
-        <button id="cancelEndActivityButton" class="btn btn-secondary" type="button">Cancelar</button>
-        <button id="confirmEndActivityButton" class="btn btn-danger" type="button">Encerrar partida</button>
-      </div>
+    </div>
+    <div class="confirm-actions">
+      <button id="cancelEndActivityButton" class="confirm-cancel" type="button" autofocus>Continuar jogando</button>
+      <button id="confirmEndActivityButton" class="confirm-danger" type="button">Encerrar partida</button>
     </div>
   </dialog>
 
   <div id="roomClosedOverlay" class="room-closed-overlay" hidden role="alertdialog" aria-modal="true">
     <div class="room-closed-card">
-      <img src="./assets/qlash-mascot.png" alt="QLashh" class="room-closed-mascot">
-      <span class="kicker">SALA ENCERRADA</span>
-      <h2>Esta sala foi fechada pelo criador.</h2>
-      <p>Você foi removido da sala. Volte para a Arena para entrar em outra atividade.</p>
+      <img src="./assets/turma-mascot.png" alt="Turma" class="room-closed-mascot">
+      <span class="kicker">TURMA ENCERRADA</span>
+      <h2>Esta turma foi fechada pelo criador.</h2>
+      <p>Você foi removido da turma. Volte para a Arena para entrar em outra atividade.</p>
       <button id="roomClosedReturnButton" class="btn btn-primary" type="button">Voltar para a Arena</button>
     </div>
   </div>
@@ -378,7 +772,8 @@
     </div>
   </template>
 
-  <script type="module" src="./js/arena.js?v=20260826"></script>
+  <script type="module" src="./js/icons.js"></script>
+  <script type="module" src="./js/arena.js?v=20261201"></script>
 </body>
 
 </html>
