@@ -4,73 +4,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#075BFF">
+  <meta name="theme-color" content="#0d36ff">
   <meta name="robots" content="index, follow">
-  <title>Termos de Uso — QLashh</title>
+  <title>Termos de Uso — Turma</title>
   <meta name="description"
-    content="Termos de Uso do QLashh para salas de estudo, conteúdo enviado, atividades em PDF e uso responsável da plataforma.">
+    content="Termos de Uso da Turma para turmas de estudo, conteúdo enviado, atividades em PDF e uso responsável da plataforma.">
   <link rel="canonical" href="https://qlashh.web.app/termos.html">
-  <link rel="icon" type="image/png" href="./assets/qlash-mascot.png">
-  <link rel="stylesheet" href="./css/styles.css">
-  <link rel="stylesheet" href="./css/termos.css">
+  <link rel="icon" type="image/png" href="./assets/turma-mascot.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="module" src="./js/icons.js"></script>
 </head>
 
-<body class="terms-body">
-  <div class="bg-orb bg-orb-one" aria-hidden="true"></div>
-  <div class="bg-orb bg-orb-two" aria-hidden="true"></div>
-  <header class="site-header">
-    <div class="shell header-row">
-      <a class="brand-link" href="./index.html" aria-label="QLashh - início"><img class="brand-wordmark"
-          src="./assets/qlash-logo.png" alt="QLashh"></a>
-      <a class="btn btn-secondary btn-compact" href="./index.html">Voltar ao início</a>
+<body class="bg-white font-sans text-navy antialiased">
+  <header class="sticky top-0 z-50 border-b border-royal/10 bg-white/80 backdrop-blur-lg">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <a href="./index.html" aria-label="Turma - início"><img src="./assets/turma-logo.png" alt="Turma" class="h-9 w-auto sm:h-10"></a>
+      <a href="./arena.html" class="inline-flex items-center gap-2 rounded-full border-2 border-navy bg-sunny px-4 py-2 font-display text-base font-bold text-navy shadow-pop-sm transition hover:-translate-y-0.5"><span data-hi="play" class="h-5 w-5"></span>Abrir arena</a>
     </div>
   </header>
 
-  <main class="shell terms-main">
-    <article class="terms-card panel">
-      <header class="terms-heading">
-        <span class="eyebrow">INSTITUCIONAL</span>
-        <h1>Termos de Uso</h1>
-        <p>Última atualização: 26 de agosto de 2026.</p>
-      </header>
-      <section>
+  <section class="relative overflow-hidden bg-navy text-white">
+    <div class="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-royal/50 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-32 left-10 h-72 w-72 rounded-full bg-royal/30 blur-3xl"></div>
+    <div class="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1fr_auto] md:py-16">
+      <div>
+        <nav class="inline-flex gap-1 rounded-full bg-white/10 p-1" aria-label="Documentos institucionais"><a href="./privacidade.html" class="rounded-full px-4 py-2 text-sm font-bold transition text-white/80 hover:bg-white/10 hover:text-white">Privacidade</a><a href="./termos.html" class="rounded-full px-4 py-2 text-sm font-bold transition bg-white text-navy shadow-pop-sm">Termos de uso</a></nav>
+        <h1 class="mt-6 flex items-center gap-3 font-display text-4xl font-extrabold leading-tight sm:text-6xl"><span data-hi="scale" class="h-10 w-10 text-sun sm:h-14 sm:w-14"></span>Termos de Uso</h1>
+        <p class="mt-3 max-w-2xl text-lg text-white/75">As regras para usar as turmas de estudo, enviar conteúdo e conviver bem com a turma.</p>
+        <p class="mt-5 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold text-white/80"><span data-hi="calendar-days" class="h-4 w-4"></span>Atualizado em 26 de agosto de 2026</p>
+      </div>
+      <div class="relative mt-14 hidden md:block">
+        <img src="./assets/turma-mascot.png" alt="" class="w-44 animate-float drop-shadow-[0_20px_25px_rgba(0,0,0,.35)]">
+        <div class="absolute -top-16 right-6 w-48 rounded-2xl border-2 border-navy bg-white px-3 py-2 font-display text-base font-bold leading-snug text-navy shadow-pop-sm">Combinado é combinado: bora estudar com respeito!</div>
+      </div>
+    </div>
+  </section>
+
+  <main class="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-10 px-4 py-10 sm:px-6 md:py-14 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <aside class="sticky top-16 z-30 -mx-4 -mt-10 border-b border-sky-100 bg-white/95 px-4 py-3 backdrop-blur lg:top-24 lg:mx-0 lg:mt-0 lg:self-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      <p class="hidden text-xs font-bold uppercase tracking-wider text-royal lg:block">Nesta página</p>
+      <nav id="legalToc" class="no-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:mt-3 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0" aria-label="Seções"></nav>
+      <div class="mt-8 hidden rounded-2xl bg-sky-50 p-4 ring-1 ring-royal/10 lg:block">
+        <p class="text-sm font-bold">Também leia</p>
+        <a href="./privacidade.html" class="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-royal hover:underline">Política de Privacidade<span data-hi="arrow-right" class="h-4 w-4"></span></a>
+      </div>
+    </aside>
+
+    <article class="max-w-3xl [&_h2]:font-display [&_h2]:text-2xl [&_h2]:font-extrabold sm:[&_h2]:text-3xl [&_p]:mt-3 [&_p]:text-[1.05rem] [&_p]:leading-relaxed [&_p]:text-navy/75 [&_a]:font-semibold [&_a]:text-royal [&_a]:underline [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6 [&_li]:text-navy/75">
+<section id="secao-1" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>1. Finalidade</h2>
-        <p>O QLashh é uma ferramenta educacional para organizar sessões de estudo em grupo, criar questões, responder
+        <p>A Turma é uma ferramenta educacional para organizar sessões de estudo em grupo, criar questões, responder
           atividades, trabalhar com PDFs e revisar respostas de forma colaborativa.</p>
       </section>
-      <section>
+      <section id="secao-2" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>2. Uso responsável</h2>
         <p>Você deve utilizar a plataforma de forma lícita, respeitando outros participantes e evitando conteúdo
           ofensivo, ilegal, fraudulento, malicioso ou que viole direitos de terceiros.</p>
       </section>
-      <section>
+      <section id="secao-3" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>3. Conteúdo enviado</h2>
         <p>Quem cadastra questões, respostas ou documentos é responsável por possuir autorização para usar e
           compartilhar esse conteúdo. Não envie informações confidenciais, dados pessoais desnecessários ou obras
           protegidas sem a devida permissão.</p>
       </section>
-      <section>
+      <section id="secao-4" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>4. Avaliação educacional</h2>
-        <p>Votos, pontuações e avaliações coletivas são recursos de apoio à dinâmica da sala e não constituem validação
-          acadêmica oficial. O QLashh não substitui professor, instituição de ensino ou avaliação profissional.</p>
+        <p>Votos, pontuações e avaliações coletivas são recursos de apoio à dinâmica da turma e não constituem validação
+          acadêmica oficial. A Turma não substitui professor, instituição de ensino ou avaliação profissional.</p>
       </section>
-      <section>
+      <section id="secao-5" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>5. Disponibilidade</h2>
         <p>A plataforma depende de navegador, conexão com a internet e serviços de terceiros. Recursos podem sofrer
           indisponibilidade, mudanças ou limitações técnicas sem garantia de funcionamento ininterrupto.</p>
       </section>
-      <section>
+      <section id="secao-6" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>6. Publicidade</h2>
         <p>Páginas públicas elegíveis podem exibir anúncios do Google AdSense. Anúncios devem permanecer visualmente
-          separados de botões, navegação e controles da atividade, e nunca devem ser tratados como condição para usar o
-          QLashh.</p>
+          separados de botões, navegação e controles da atividade, e nunca devem ser tratados como condição para usar a
+          Turma.</p>
       </section>
-      <section>
+      <section id="secao-7" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>7. Privacidade</h2>
         <p>O tratamento de dados e o uso de serviços Google/Firebase estão descritos na <a
             href="./privacidade.html">Política de Privacidade</a>.</p>
       </section>
-      <section>
+      <section id="secao-8" data-legal-section class="scroll-mt-24 border-b border-sky-100 py-8 first:pt-0 last:border-0">
         <h2>8. Alterações</h2>
         <p>Estes termos podem ser atualizados quando a plataforma mudar. A versão aplicável será a publicada nesta
           página, identificada pela data de atualização.</p>
@@ -78,13 +101,18 @@
     </article>
   </main>
 
-  <footer class="site-footer">
-    <div class="shell site-footer-row">
-      <p class="site-footer-copy">QLashh · Uso responsável da plataforma.</p>
-      <nav class="site-footer-nav" aria-label="Links institucionais"><a href="./index.html">Início</a><a
-          href="./privacidade.html">Privacidade</a><a href="./arena.html">Arena</a></nav>
+  <footer class="bg-navy text-white/70">
+    <div class="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm sm:px-6 md:flex-row md:items-center md:justify-between">
+      <p>Turma · Uso responsável da plataforma.</p>
+      <nav class="flex flex-wrap gap-x-5 gap-y-2" aria-label="Links institucionais">
+        <a href="./index.html" class="hover:text-white">Início</a>
+        <a href="./privacidade.html" class="hover:text-white">Privacidade</a>
+        <a href="./termos.html" class="hover:text-white">Termos de uso</a>
+        <a href="./arena.html" class="hover:text-white">Arena</a>
+      </nav>
     </div>
   </footer>
+  <script type="module" src="./js/legal.js"></script>
 </body>
 
 </html>
