@@ -30,7 +30,7 @@ export async function getServerNow() {
 
 export async function createRoom({ roomName, nickname }) {
   const user = auth.currentUser;
-  if (!isGoogleUser(user)) throw new Error("Apenas usuários cadastrados podem criar salas.");
+  if (!isGoogleUser(user)) throw new Error("Apenas usuários cadastrados podem criar turmas.");
 
   let code;
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -38,7 +38,7 @@ export async function createRoom({ roomName, nickname }) {
     const exists = await get(ref(db, `rooms/${candidate}/meta`));
     if (!exists.exists()) { code = candidate; break; }
   }
-  if (!code) throw new Error("Não foi possível gerar um código de sala. Tente novamente.");
+  if (!code) throw new Error("Não foi possível gerar um código de turma. Tente novamente.");
 
   const now = await getServerNow();
   const meta = {
@@ -53,7 +53,7 @@ export async function createRoom({ roomName, nickname }) {
     answerSeconds: 60,
     scoringEnabled: true,
     voiceEnabled: true,
-    allowParticipantInvites: true,
+    isPrivate: false,
     allowLateJoin: true,
     allowStudentQuestions: false,
     usePdfTimer: true,
@@ -123,9 +123,40 @@ async function initializeLateJoinQuestionPlayer(code, playerId, meta) {
   });
 }
 
-export async function joinPlayer(code, playerId, nickname, { google = false } = {}) {
+// Senha de turma privada: só o hash (SHA-256) é guardado e comparado pelas regras do banco.
+export async function hashRoomPassword(code, password) {
+  const data = new TextEncoder().encode(`turma:${code}:${String(password || "")}`);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function getRoomAccessInfo(code) {
+  const snap = await get(ref(db, `rooms/${code}/meta/isPrivate`));
+  return { exists: (await get(ref(db, `rooms/${code}/meta/phase`))).exists(), isPrivate: snap.val() === true };
+}
+
+export async function setRoomAccess(code, { isPrivate, password = "" }) {
+  const user = auth.currentUser;
+  const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da turma pode alterar o acesso.");
+  if (isPrivate) {
+    const pass = String(password || "");
+    if (pass) {
+      if (pass.length < 4) throw new Error("A senha precisa ter pelo menos 4 caracteres.");
+      await set(ref(db, `roomSecrets/${code}/access`), { passwordHash: await hashRoomPassword(code, pass) });
+    } else if (meta.isPrivate !== true) {
+      throw new Error("Defina uma senha para deixar a turma privada.");
+    }
+    await update(ref(db, `rooms/${code}/meta`), { isPrivate: true });
+  } else {
+    await update(ref(db, `rooms/${code}/meta`), { isPrivate: false });
+    await Promise.allSettled([remove(ref(db, `roomSecrets/${code}/access`)), remove(ref(db, `roomAccess/${code}`))]);
+  }
+}
+
+export async function joinPlayer(code, playerId, nickname, { google = false, password = "" } = {}) {
   const metaSnap = await get(ref(db, `rooms/${code}/meta`));
-  if (!metaSnap.exists()) throw new Error("Sala não encontrada.");
+  if (!metaSnap.exists()) throw new Error("Turma não encontrada.");
   const meta = metaSnap.val();
   const memberRef = ref(db, `rooms/${code}/members/${playerId}`);
   const memberSnap = await get(memberRef);
@@ -135,12 +166,27 @@ export async function joinPlayer(code, playerId, nickname, { google = false } = 
   if (!memberSnap.exists()) {
     const activityRunning = ["countdown", "answering", "pdfAnswering"].includes(meta.phase);
     if (meta.phase !== "lobby" && !(activityRunning && meta.allowLateJoin !== false)) {
-      throw new Error("A atividade já começou e esta sala não permite novas entradas.");
+      throw new Error("A atividade já começou e esta turma não permite novas entradas.");
     }
     if (["finished", "closed"].includes(meta.phase)) {
       throw new Error("Esta atividade já foi encerrada.");
     }
-    if (memberCount >= 10) throw new Error("A sala já atingiu o limite de 10 jogadores.");
+    if (memberCount >= 10) throw new Error("A turma já atingiu o limite de 10 jogadores.");
+    const isOwnerJoining = auth.currentUser && auth.currentUser.uid === meta.ownerUid;
+    if (meta.isPrivate === true && !isOwnerJoining) {
+      if (!password) {
+        const error = new Error("Esta turma é privada. Digite a senha para entrar.");
+        error.code = "PASSWORD_REQUIRED";
+        throw error;
+      }
+      try {
+        await set(ref(db, `roomAccess/${code}/${playerId}`), await hashRoomPassword(code, password));
+      } catch {
+        const error = new Error("Senha incorreta.");
+        error.code = "PASSWORD_WRONG";
+        throw error;
+      }
+    }
   }
 
   const member = {
@@ -191,6 +237,7 @@ async function deleteRoomData(code) {
   await remove(ref(db, `rooms/${code}`));
   await Promise.allSettled([
     remove(ref(db, `roomSecrets/${code}`)),
+    remove(ref(db, `roomAccess/${code}`)),
     remove(ref(db, `scores/${code}`)),
     remove(ref(db, `roomRegistry/${code}`)),
     remove(ref(db, `roomFiles/${code}`)),
@@ -226,7 +273,7 @@ export async function leaveRoom(code, playerId) {
   try { await presenceDisconnectTask?.cancel?.(); } catch {}
   await clearPresenceListener();
 
-  // Apaga primeiro os dados da sessão enquanto o jogador ainda pertence à sala.
+  // Apaga primeiro os dados da sessão enquanto o jogador ainda pertence à turma.
   // Assim a saída explícita deixa de contar esse participante nas esperas/avaliações.
   const [responsesSnap, feedbackSnap, votesSnap] = await Promise.all([
     get(ref(db, `rooms/${code}/responses`)),
@@ -272,7 +319,7 @@ export async function closeRoom(code) {
   const metaSnap = await get(ref(db, `rooms/${code}/meta`));
   const meta = metaSnap.val();
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) {
-    throw new Error("Somente o criador pode fechar a sala.");
+    throw new Error("Somente o criador pode fechar a turma.");
   }
 
   const now = await getServerNow();
@@ -335,7 +382,7 @@ export async function uploadRoomPdf(code, file) {
   if (file.size > PDF_MAX_BYTES) throw new Error("Para manter o projeto gratuito, o PDF pode ter no máximo 4 MB.");
 
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
-  if (!meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da sala pode enviar o PDF.");
+  if (!meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da turma pode enviar o PDF.");
 
   const hash = await fingerprintRoomPdf(file);
   const base64 = await fileToBase64(file);
@@ -387,7 +434,7 @@ export async function getRoomPdfSource(code) {
 export async function updateRoomSettings(code, patch) {
   const user = auth.currentUser;
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
-  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da sala pode alterar as configurações.");
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono da turma pode alterar as configurações.");
   if (meta.phase !== "lobby") throw new Error("As configurações da atividade só podem ser alteradas antes do início.");
   await update(ref(db, `rooms/${code}/meta`), { ...patch, maxPlayers: 10, updatedAt: await getServerNow() });
 }
@@ -402,11 +449,11 @@ export async function addQuestion(code, playerId, payload) {
   const member = memberSnap.val();
   if (!meta || meta.phase !== "lobby") throw new Error("O banco de questões só pode ser alterado antes da atividade.");
   if (meta.activityMode === "pdf") throw new Error("Questões não podem ser cadastradas no modo PDF.");
-  if (!member) throw new Error("Você não faz mais parte desta sala.");
+  if (!member) throw new Error("Você não faz mais parte desta turma.");
 
   const roomOwner = playerId === meta.ownerPlayerId && isGoogleUser(user) && user.uid === meta.ownerUid;
   const studentAllowed = meta.allowStudentQuestions === true && playerId !== meta.ownerPlayerId;
-  if (!roomOwner && !studentAllowed) throw new Error("O criador da sala não permitiu que estudantes adicionem questões.");
+  if (!roomOwner && !studentAllowed) throw new Error("O criador da turma não permitiu que estudantes adicionem questões.");
 
   const qRef = push(ref(db, `rooms/${code}/questions`));
   const qid = qRef.key;
@@ -464,7 +511,7 @@ export async function startGame(code) {
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o dono pode iniciar a atividade.");
   if (meta.phase !== "lobby") throw new Error("A atividade já está sendo iniciada.");
   const players = playersSnap.val() || {};
-  if (Object.keys(players).length < 2) throw new Error("É necessário pelo menos 2 jogadores na sala.");
+  if (Object.keys(players).length < 2) throw new Error("É necessário pelo menos 2 jogadores na turma.");
 
   if (meta.activityMode === "pdf") {
     const pdfSource = await getRoomPdfSource(code, meta);
@@ -476,7 +523,7 @@ export async function startGame(code) {
     if (!eligible.length) {
       throw new Error(meta.allowStudentQuestions === true
         ? "Cadastre pelo menos uma questão antes de iniciar."
-        : "Cadastre pelo menos uma questão do criador da sala antes de iniciar.");
+        : "Cadastre pelo menos uma questão do criador da turma antes de iniciar.");
     }
   }
 
@@ -526,7 +573,7 @@ async function startQuestionGame(code, meta, players) {
   const eligible = orderedEligibleQuestionIds(questions, meta);
   if (!eligible.length) throw new Error("Cadastre pelo menos uma questão antes de iniciar.");
 
-  // Uma única sequência é definida para toda a sala. Se o cadastro colaborativo
+  // Uma única sequência é definida para toda a turma. Se o cadastro colaborativo
   // estiver desligado, preservamos exatamente a ordem em que o dono cadastrou.
   const order = meta.allowStudentQuestions === true ? shuffle(eligible) : eligible;
   const playerIds = Object.keys(players);
@@ -751,7 +798,7 @@ export async function setAnswerReviewVote(code, mode, questionKey, answerPlayerI
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
   if (!meta || meta.phase !== "reviewing" || meta.reviewMode !== mode) throw new Error("A avaliação não está disponível agora.");
   const member = await get(ref(db, `rooms/${code}/members/${voterId}`));
-  if (!member.exists()) throw new Error("Você não faz mais parte desta sala.");
+  if (!member.exists()) throw new Error("Você não faz mais parte desta turma.");
   const target = ref(db, `rooms/${code}/answerVotes/${mode}/${questionKey}/${answerPlayerId}/${voterId}`);
   if (vote !== "correct" && vote !== "incorrect") return remove(target);
   await set(target, vote);
@@ -838,7 +885,7 @@ async function clearCurrentSessionData(code) {
 export async function returnRoomToLobby(code) {
   const user = auth.currentUser;
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
-  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o criador pode retornar a sala ao lobby.");
+  if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o criador pode retornar a turma ao lobby.");
   if (meta.phase === "closed") return false;
   const now = await getServerNow();
   // Faz o retorno e a limpeza da sessão em uma única atualização para ninguém ver um lobby com dados antigos.
@@ -871,7 +918,7 @@ export async function endCurrentActivity(code) {
   const meta = (await get(ref(db, `rooms/${code}/meta`))).val();
   if (!isGoogleUser(user) || !meta || meta.ownerUid !== user.uid) throw new Error("Somente o criador pode encerrar a partida.");
   if (meta.phase === "lobby") return true;
-  if (meta.phase === "closed") throw new Error("Esta sala já foi encerrada.");
+  if (meta.phase === "closed") throw new Error("Esta turma já foi encerrada.");
   return returnRoomToLobby(code);
 }
 

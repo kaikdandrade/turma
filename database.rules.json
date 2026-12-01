@@ -7,19 +7,19 @@
         "meta": {
           ".read": true,
           ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && ((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['roomName','ownerUid','ownerPlayerId','ownerNickname','phase','maxPlayers','activityMode','useAnswerTimer','answerSeconds','scoringEnabled','voiceEnabled','usePdfTimer','pdfQuestionCount','pdfAnswerSeconds']) && newData.child('roomName').isString() && newData.child('roomName').val().length >= 3 && newData.child('roomName').val().length <= 40 && newData.child('maxPlayers').val() === 10 && (newData.child('activityMode').val() === 'questions' || newData.child('activityMode').val() === 'pdf') && newData.child('useAnswerTimer').isBoolean() && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 600 && newData.child('scoringEnabled').isBoolean() && newData.child('voiceEnabled').isBoolean() && (!newData.child('allowParticipantInvites').exists() || newData.child('allowParticipantInvites').isBoolean()) && (!newData.child('allowLateJoin').exists() || newData.child('allowLateJoin').isBoolean()) && (!newData.child('allowStudentQuestions').exists() || newData.child('allowStudentQuestions').isBoolean()) && newData.child('usePdfTimer').isBoolean() && newData.child('pdfQuestionCount').isNumber() && newData.child('pdfQuestionCount').val() >= 1 && newData.child('pdfQuestionCount').val() <= 100 && newData.child('pdfAnswerSeconds').isNumber() && newData.child('pdfAnswerSeconds').val() >= 60 && newData.child('pdfAnswerSeconds').val() <= 10800"
+          ".validate": "newData.hasChildren(['roomName','ownerUid','ownerPlayerId','ownerNickname','phase','maxPlayers','activityMode','useAnswerTimer','answerSeconds','scoringEnabled','voiceEnabled','usePdfTimer','pdfQuestionCount','pdfAnswerSeconds']) && newData.child('roomName').isString() && newData.child('roomName').val().length >= 3 && newData.child('roomName').val().length <= 40 && newData.child('maxPlayers').val() === 10 && (newData.child('activityMode').val() === 'questions' || newData.child('activityMode').val() === 'pdf') && newData.child('useAnswerTimer').isBoolean() && newData.child('answerSeconds').isNumber() && newData.child('answerSeconds').val() >= 5 && newData.child('answerSeconds').val() <= 600 && newData.child('scoringEnabled').isBoolean() && newData.child('voiceEnabled').isBoolean() && (!newData.child('allowParticipantInvites').exists() || newData.child('allowParticipantInvites').isBoolean()) && (!newData.child('isPrivate').exists() || newData.child('isPrivate').isBoolean()) && (!newData.child('allowLateJoin').exists() || newData.child('allowLateJoin').isBoolean()) && (!newData.child('allowStudentQuestions').exists() || newData.child('allowStudentQuestions').isBoolean()) && newData.child('usePdfTimer').isBoolean() && newData.child('pdfQuestionCount').isNumber() && newData.child('pdfQuestionCount').val() >= 1 && newData.child('pdfQuestionCount').val() <= 100 && newData.child('pdfAnswerSeconds').isNumber() && newData.child('pdfAnswerSeconds').val() >= 60 && newData.child('pdfAnswerSeconds').val() <= 10800"
         },
         "players": {
           ".read": true,
           "$playerId": {
-            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || root.child('rooms').child($room).child('members').child($playerId).exists() || root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby' || (root.child('rooms').child($room).child('meta').child('allowLateJoin').val() !== false && (root.child('rooms').child($room).child('meta').child('phase').val() === 'countdown' || root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' || root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering')))",
+            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || root.child('rooms').child($room).child('members').child($playerId).exists() || ((root.child('rooms').child($room).child('meta').child('isPrivate').val() !== true || root.child('roomAccess').child($room).child($playerId).exists() || (auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid)) && (root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby' || (root.child('rooms').child($room).child('meta').child('allowLateJoin').val() !== false && (root.child('rooms').child($room).child('meta').child('phase').val() === 'countdown' || root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' || root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering')))))",
             ".validate": "newData.hasChildren(['nickname','google','joinedAt','online']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('google').isBoolean() && newData.child('online').isBoolean()"
           }
         },
         "members": {
           ".read": true,
           "$playerId": {
-            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby' || (root.child('rooms').child($room).child('meta').child('allowLateJoin').val() !== false && (root.child('rooms').child($room).child('meta').child('phase').val() === 'countdown' || root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' || root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering')))",
+            ".write": "root.child('rooms').child($room).child('meta').exists() && (data.exists() || ((root.child('rooms').child($room).child('meta').child('isPrivate').val() !== true || root.child('roomAccess').child($room).child($playerId).exists() || (auth != null && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid)) && (root.child('rooms').child($room).child('meta').child('phase').val() === 'lobby' || (root.child('rooms').child($room).child('meta').child('allowLateJoin').val() !== false && (root.child('rooms').child($room).child('meta').child('phase').val() === 'countdown' || root.child('rooms').child($room).child('meta').child('phase').val() === 'answering' || root.child('rooms').child($room).child('meta').child('phase').val() === 'pdfAnswering')))))",
             ".validate": "newData.hasChildren(['nickname','google','joinedAt']) && newData.child('nickname').isString() && newData.child('nickname').val().length >= 2 && newData.child('nickname').val().length <= 18 && newData.child('google').isBoolean()"
           }
         },
@@ -102,7 +102,12 @@
             ".validate": "!newData.exists() || (newData.hasChildren(['correctIndex','creatorPlayerId']) && newData.child('correctIndex').isNumber() && newData.child('correctIndex').val() >= 0 && newData.child('correctIndex').val() <= 5 && newData.child('creatorPlayerId').isString() && root.child('rooms').child($room).child('members').child(newData.child('creatorPlayerId').val()).exists())"
           }
         },
-        ".write": "!newData.exists() && !root.child('rooms').child($room).exists()"
+        ".write": "!newData.exists() && !root.child('rooms').child($room).exists()",
+        "access": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid",
+          ".validate": "!newData.exists() || (newData.hasChildren(['passwordHash']) && newData.child('passwordHash').isString() && newData.child('passwordHash').val().length === 64)"
+        }
       }
     },
     "scores": {
@@ -154,6 +159,15 @@
           }
         },
         ".write": "!newData.exists() && !root.child('rooms').child($room).exists()"
+      }
+    },
+    "roomAccess": {
+      "$room": {
+        ".write": "!newData.exists() && ((auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('rooms').child($room).child('meta').child('ownerUid').val() === auth.uid) || !root.child('rooms').child($room).exists())",
+        "$playerId": {
+          ".read": false,
+          ".write": "root.child('rooms').child($room).child('meta').child('isPrivate').val() === true && newData.isString() && newData.val() === root.child('roomSecrets').child($room).child('access').child('passwordHash').val()"
+        }
       }
     }
   }
