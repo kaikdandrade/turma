@@ -1,0 +1,41 @@
+/* Turma — só o que o Tailwind (CDN) não cobre. Todo o resto do visual está nas classes Tailwind. */
+
+/* Elementos com o atributo hidden nunca aparecem, mesmo com classes de display. */
+[hidden] {display: none !important;}
+
+/* Heroicons via CDN (js/icons.js): a máscara pinta o SVG com a cor do texto. */
+.hi {display: inline-block; flex: none; width: 1.5em; height: 1.5em; background-color: currentColor;
+  -webkit-mask: var(--hi) center / contain no-repeat; mask: var(--hi) center / contain no-repeat;}
+.hi-slash {position: relative; overflow: visible;}
+.hi-slash::after {content: ""; position: absolute; left: -10%; top: 50%; width: 120%; height: 2px;
+  background: currentColor; transform: rotate(-45deg); border-radius: 2px;}
+
+/* Página inicial: elementos que surgem com a rolagem (js/index.js) */
+[data-reveal] {opacity: 0; transform: translateY(28px); transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1);}
+[data-reveal].is-visible {opacity: 1; transform: none;}
+
+/* Fundo dos diálogos nativos */
+dialog::backdrop {background: rgba(11, 4, 73, .55); backdrop-filter: blur(6px);}
+
+/* Teclado matemático: abre espaço no fim da página e empurra os avisos para cima */
+body.rich-kb-open {padding-bottom: var(--rich-kb-space, 0px);}
+.toast-container {bottom: calc(var(--rich-kb-space, 0px) + 1rem);}
+
+/* Partes internas do MathLive (shadow DOM) */
+math-field {--caret-color: #0d36ff; --selection-background-color: rgba(13, 54, 255, .18);
+  --placeholder-color: #0d36ff; --contains-highlight-background-color: rgba(13, 54, 255, .06);
+  border: 0; background: transparent; color: inherit; font-size: 1.05em;}
+math-field::part(virtual-keyboard-toggle), math-field::part(menu-toggle) {display: none;}
+math-field[read-only] {pointer-events: none; --caret-color: transparent;}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {animation: none !important; transition: none !important;}
+  [data-reveal] {opacity: 1; transform: none;}
+}
+
+/* Listas roláveis sem barra visível */
+.no-scrollbar {scrollbar-width: none;}
+.no-scrollbar::-webkit-scrollbar {display: none;}
+
+/* Tela de entrada da Arena: sem rodapé, tudo visível de uma vez */
+body:has(#homeView.active) .site-footer {display: none;}
