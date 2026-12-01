@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://qlashh.web.app">
+  <a href="https://turma-e100.web.app">
     <img src="./assets/turma-logo.png" alt="Turma" width="310">
   </a>
 </p>
@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://qlashh.web.app">
-    <img src="https://img.shields.io/badge/Acessar-qlashh.web.app-075BFF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acessar Turma">
+  <a href="https://turma-e100.web.app">
+    <img src="https://img.shields.io/badge/Acessar-turma--e100.web.app-075BFF?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Acessar Turma">
   </a>
   <img src="https://img.shields.io/badge/jogadores-at%C3%A9%2010-F8C52C?style=for-the-badge" alt="Até 10 jogadores">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-22C55E?style=for-the-badge" alt="Licença MIT">
@@ -31,7 +31,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://qlashh.web.app">Abrir Turma</a></strong>
+  <strong><a href="https://turma-e100.web.app">Abrir Turma</a></strong>
 </p>
 
 ---
@@ -69,7 +69,6 @@ Tudo funciona diretamente no navegador, com uma interface pensada para desktop e
 - Canal de voz integrado utilizando WebRTC.
 - Lista de jogadores com pontuação e posição.
 - Contagem regressiva antes do início das atividades.
-- Efeitos sonoros de interação.
 - Persistência após recarregar a página.
 - Saída voluntária de estudantes durante a sessão.
 - Recalculo da espera quando participantes deixam a sala.
@@ -292,7 +291,7 @@ flowchart LR
 - **Firebase Hosting** — hospedagem da aplicação.
 - **Google AdSense** — infraestrutura de monetização preparada para páginas públicas elegíveis.
 - **WebRTC** — comunicação de voz ponto a ponto.
-- **Web Audio API** — suporte ao processamento de áudio e efeitos sonoros.
+- **Web Audio API** — processamento do áudio do canal de voz.
 - **PDF.js** — renderização e navegação de documentos PDF.
 - **MathLive** — edição e renderização de expressões matemáticas.
 
@@ -306,6 +305,13 @@ Turma/
 ├── arena.html
 ├── privacidade.html
 ├── termos.html
+├── como-funciona.html
+├── guias.html
+├── guia-revisao-em-grupo.html
+├── guia-questoes-multipla-escolha.html
+├── guia-estudar-com-jogos.html
+├── sobre.html
+├── contato.html
 ├── ads.txt
 ├── robots.txt
 ├── sitemap.xml
@@ -323,6 +329,7 @@ Turma/
 └── js/
     ├── arena.js
     ├── index.js
+    ├── legal.js
     ├── icons.js
     ├── tailwind-config.js
     ├── firebase-config.js
@@ -368,7 +375,7 @@ O projeto está preparado para integração com o **Google AdSense** usando o Pu
 O arquivo `ads.txt` deve continuar acessível em:
 
 ```text
-https://qlashh.web.app/ads.txt
+https://turma-e100.web.app/ads.txt
 ```
 
 A linha configurada é:
@@ -431,7 +438,7 @@ firebase deploy --only hosting,database
 
 O projeto está disponível em:
 
-**https://qlashh.web.app**
+**https://turma-e100.web.app**
 
 ## Observações importantes
 
@@ -461,5 +468,5 @@ Consulte o arquivo [`LICENSE`](./LICENSE) para os termos completos.
 <p align="center">
   <strong>Turma</strong><br>
   Estude em equipe. Jogue para aprender.<br><br>
-  <a href="https://qlashh.web.app">qlashh.web.app</a>
+  <a href="https://turma-e100.web.app">turma-e100.web.app</a>
 </p>
