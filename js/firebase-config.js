@@ -1,8 +1,9 @@
 export const firebaseConfig = {
-  apiKey: "AIzaSyChSJ2TlqpRmDMVdAMesMi6Qw1LMVrw8p4",
-  authDomain: "qlashh.firebaseapp.com",
-  projectId: "qlashh",
-  messagingSenderId: "1090095271815",
-  appId: "1:1090095271815:web:e1119731e1572e880d4d22",
-  measurementId: "G-XEDMPEKNY8"
+  apiKey: "AIzaSyBnoi5RJj-d9CikebaN9-v1gah3kuEPFCM",
+  authDomain: "turma-e100.firebaseapp.com",
+  projectId: "turma-e100",
+  storageBucket: "turma-e100.firebasestorage.app",
+  messagingSenderId: "357255646187",
+  appId: "1:357255646187:web:d9a8f01eee64c877f467ae",
+  measurementId: "G-VM43Y1RY3K"
 };
