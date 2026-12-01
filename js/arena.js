@@ -123,8 +123,6 @@ const lobbyContentPanel = $("#lobbyContentPanel");
 const reviewContentPanel = $("#reviewContentPanel");
 const settingsDialog = $("#settingsDialog");
 
-let audioContext = null;
-
 const voiceChat = new QlashVoiceChat({
   onStateChange(snapshot) {
     state.voice = snapshot;
@@ -135,56 +133,10 @@ const voiceChat = new QlashVoiceChat({
     renderPlayers();
   }
 });
-function ensureAudioContext() {
-  if (!audioContext) {
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    audioContext = new AudioContextClass();
-  }
-  if (audioContext.state === "suspended") audioContext.resume().catch(() => {});
-  return audioContext;
-}
-function playTone(frequency, duration = 0.08, volume = 0.035, type = "sine") {
-  const ctx = ensureAudioContext();
-  if (!ctx || ctx.state === "closed") return;
-  const oscillator = ctx.createOscillator();
-  const gain = ctx.createGain();
-  oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, ctx.currentTime);
-  gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
-  oscillator.connect(gain);
-  gain.connect(ctx.destination);
-  oscillator.start();
-  oscillator.stop(ctx.currentTime + duration + 0.02);
-}
-function playClickSound() {
-  playTone(620, 0.045, 0.018, "triangle");
-}
-function playCountdownSound(value) {
-  const ctx = ensureAudioContext();
-  if (!ctx || ctx.state === "closed") return;
-  if (value === 0) {
-    playTone(392, 0.24, 0.055, "triangle");
-    setTimeout(() => playTone(523.25, 0.25, 0.052, "triangle"), 45);
-    setTimeout(() => playTone(659.25, 0.28, 0.05, "sine"), 90);
-    setTimeout(() => playTone(783.99, 0.34, 0.045, "sine"), 140);
-  } else {
-    const accent = 300 + ((5 - Math.max(1, value)) * 22);
-    playTone(118, 0.15, 0.045, "square");
-    setTimeout(() => playTone(accent, 0.12, 0.052, "triangle"), 18);
-    setTimeout(() => playTone(accent * 2, 0.07, 0.026, "sine"), 48);
-  }
-}
-function bindInterfaceSounds() {
-  document.addEventListener("pointerdown", (event) => {
-    ensureAudioContext();
-    voiceChat.resumePlayback?.();
-    const target = event.target.closest('button, a.btn, .tab, .radio-card, .switch-card, [role="button"]');
-    if (!target || target.disabled || target.getAttribute("aria-disabled") === "true") return;
-    playClickSound();
-  }, { passive: true });
+// Sem efeitos sonoros na interface. O toque só serve para liberar a reprodução do canal de voz,
+// que os navegadores bloqueiam até a primeira interação do usuário.
+function bindVoicePlaybackUnlock() {
+  document.addEventListener("pointerdown", () => { voiceChat.resumePlayback?.(); }, { passive: true });
 }
 
 
@@ -935,7 +887,6 @@ function renderCountdown() {
     if (number) number.textContent = String(value);
     if (state.countdownLastValue !== value) {
       state.countdownLastValue = value;
-      playCountdownSound(value);
       number?.classList.remove("pulse");
       requestAnimationFrame(() => number?.classList.add("pulse"));
     }
@@ -2076,7 +2027,7 @@ bindHomeTabs();
 bindCodePeek();
 bindSettings();
 setupNumericControls();
-bindInterfaceSounds();
+bindVoicePlaybackUnlock();
 
 let authResolved = false;
 onAuthStateChanged(auth, async (user) => {
